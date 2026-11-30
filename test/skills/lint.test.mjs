@@ -95,17 +95,18 @@ for (const [label, mutate, re] of broken) {
   });
 }
 
-// Spec 10 agent files: a repo-shaped fixture with the three files copied from this repo, then one mutation each.
+// Spec 10 agent files: a repo-shaped fixture with the agent files copied from this repo, then one mutation each.
 // Value: protects=spec 10 D6/D7 (one core text, short files, Cursor frontmatter); fails_when=the lint passes a long
 // file, a bad .mdc frontmatter, a missing or edited core block, or an em dash/agent variable in examples/agents;
 // why_new=new rules; seam=none; no_claim=tool names (packages/mcp/test/agent-files.test.js).
-const AGENT_FILES = ['plugins/catscan/skills/screen-check/SKILL.md', 'examples/agents/cursor/catscan.mdc', 'examples/agents/AGENTS.md.snippet'];
+const AGENT_FILES = ['plugins/catscan/skills/screen-check/SKILL.md', 'examples/agents/cursor/catscan.mdc', 'examples/agents/AGENTS.md.snippet', 'GEMINI.md'];
 function agentsFixture() {
   const root = mkdtempSync(join(tmpdir(), 'skills-lint-agents-'));
   roots.push(root);
   cpSync(join(repo, '.claude-plugin'), join(root, '.claude-plugin'), { recursive: true });
   cpSync(join(repo, 'plugins'), join(root, 'plugins'), { recursive: true });
   cpSync(join(repo, 'examples/agents'), join(root, 'examples/agents'), { recursive: true });
+  cpSync(join(repo, 'GEMINI.md'), join(root, 'GEMINI.md'));
   return root;
 }
 const edit = (root, f, fn) => writeFileSync(join(root, f), fn(readFileSync(join(root, f), 'utf8')));
@@ -121,6 +122,7 @@ const agentCases = [
   ['a .mdc with alwaysApply: true', (s) => s.replace('alwaysApply: false', 'alwaysApply: true'), AGENT_FILES[1], /needs alwaysApply: false/],
   ['a missing core marker', (s) => s.replace('<!-- catscan-core:end -->', ''), AGENT_FILES[0], /SKILL\.md: needs one catscan-core start and end marker/],
   ['a core block one byte off', (s) => s.replace('catscan first.', 'catscan first!'), AGENT_FILES[1], /catscan\.mdc: catscan-core block differs/],
+  ['a GEMINI.md core block one byte off (TODO-110)', (s) => s.replace('catscan first.', 'catscan first!'), AGENT_FILES[3], /GEMINI\.md: catscan-core block differs/],
   ['an em dash in examples/agents', (s) => s + 'x — y\n', AGENT_FILES[2], /em dash/],
   ['an agent variable in examples/agents', (s) => s + 'Run $CURSOR_DIR/x.\n', AGENT_FILES[1], /agent-specific variable CURSOR_DIR/],
 ];
@@ -153,7 +155,7 @@ test('fails on examples/agents removed while the skill stays', () => {
 });
 
 test('the agent files send the user to the Tesseract recipe on needs-reader (TODO-034 D1, TODO-065)', () => {
-  for (const f of ['plugins/catscan/skills/screen-check/SKILL.md', 'examples/agents/cursor/catscan.mdc', 'examples/agents/AGENTS.md.snippet']) {
+  for (const f of AGENT_FILES) {
     const s = readFileSync(join(repo, f), 'utf8');
     const core = s.match(/<!-- catscan-core:start -->\n([\s\S]*?)<!-- catscan-core:end -->/)[1];
     // TODO-065: a Tesseract locale without Tesseract is needs-reader, never "unsupported".

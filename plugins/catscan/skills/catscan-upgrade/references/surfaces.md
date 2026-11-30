@@ -7,7 +7,7 @@
 | --- | --- | --- |
 | S1 npm packages | every `package.json` that names `@catscan/cli`, `@catscan/core-js`, `@catscan/cli-darwin-arm64`, `@catscan/mcp` or `@catscan/playwright` (dependencies, `overrides`, `resolutions`, `pnpm.overrides`), and every lockfile | the package manager of the nearest lockfile (`commands[]`); overrides and peer pins by pin rewrite |
 | S2 CI pins | `.github/workflows/*.yml`, `.gitlab-ci.yml`, `.circleci/config.yml`, `bitrise.yml`, `codemagic.yml`, `azure-pipelines.yml`, `.buildkite/*.yml`, `Jenkinsfile`, the scripts they call, and `package.json` scripts | pin rewrite (`edits[]`) |
-| S3 MCP config | project `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json`; user `~/.claude.json`, `~/.codex/config.toml` | project: pin rewrite; user: a printed command |
+| S3 MCP config | project `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.roo/mcp.json`, `opencode.json`, `.continue/mcpServers/catscan.yaml`; user `~/.claude.json`, `~/.codex/config.toml` | project: pin rewrite; user: a printed command |
 | S4 agent plugin | the agent's plugin install of this skill and its siblings | a printed update command (below) |
 | S5 rule blocks | marker pairs in `AGENTS.md`, `CLAUDE.md`, `docs/testing.md` | the target version's own installer, rerun |
 | S6 baselines | files named by `--baseline` in CI files and package scripts | `catscan results baseline`, only after the user's yes |
@@ -43,6 +43,11 @@ Never rewrite a ranged, unpinned or variable reference into a pin without the us
 
 ## S3 user files
 
+A server the `catscan` plugin or Gemini extension starts (`plugin:catscan:catscan` in `claude mcp list`) moves with
+the S4 update; never re-add it by hand. A hand-added `catscan` entry runs beside the plugin's server or hides it and keeps its old pin:
+print its `claude mcp remove -s <mcp_scope> catscan` (or the table to delete) instead of a re-add. An entry with an
+`env` block is kept on purpose: move its pin and keep its `env`.
+
 For `~/.claude.json` print the `claude mcp` commands that re-add the server at the target, in the scope the row
 names (`mcp_scope`: `user` for every project, `local` for this one; run the `local` pair from the repo):
 
@@ -54,6 +59,10 @@ claude mcp add -s <mcp_scope> catscan -- npx -y @catscan/mcp@<target>
 For `~/.codex/config.toml` print the `[mcp_servers.catscan]` table with
 `args = ["-y", "@catscan/mcp@<target>"]`. Restart the agent afterwards so the server starts again.
 
+The scan reads no other user file. Name these to the user, who moves the pin by hand: VS Code's user `mcp.json` (where an install link writes), `~/.cursor/mcp.json`, Goose's
+`~/.config/goose/config.yaml`, `~/.config/opencode/opencode.json`, Cline's `cline_mcp_settings.json`, Gemini CLI's
+`~/.gemini/settings.json` and Roo Code's global file.
+
 ## S4: update the skills first
 
 `skill.version` is this skill's plugin version; `unknown` means a copied folder without its plugin manifest,
@@ -61,8 +70,12 @@ which counts as older than any target. Print the command for the agent in use:
 
 - Claude Code: `claude plugin marketplace update catscan`, then `claude plugin update catscan@catscan`, then
   `/reload-plugins` in an open session (or start a new one).
-- Codex: skills live in folders (`.agents/skills/` in the repo, `~/.agents/skills/` for the user). Copy the
-  target version's `plugins/catscan/skills/` folders over the installed ones; Codex picks them up, or restart it.
+- Codex with the plugin: `codex plugin marketplace upgrade catscan`, then restart Codex. Without it, skills live in
+  folders (`.agents/skills/` in the repo, `~/.agents/skills/` for the user): copy the target version's
+  `plugins/catscan/skills/` folders over the installed ones; Codex picks them up, or restart it.
+- Cursor with the plugin: update it in Cursor's settings. Without it, the project's `.cursor/mcp.json` is an S3 row; change the pin in
+  `~/.cursor/mcp.json` by hand (the scan does not read it) and copy the new rule file. Restart Cursor.
+- Gemini CLI: `gemini extensions update catscan`.
 - Any other agent, or a copied folder: copy the target version's skill folders over the old ones.
 
 Then stop and ask the user to run the skill again: the updated skill holds the target's installers and patterns.

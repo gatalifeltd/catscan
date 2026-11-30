@@ -327,6 +327,121 @@ final class UntranslatedTests: XCTestCase {
         XCTAssertEqual(kinds(run(["button.no"], [], keys: ["button.no"]).0), ["raw-key:button.no"])
     }
 
+    // TODO-112: language correction puts a space before a key's dot (`home.title` read as `home .title`); the read with
+    // correction off does not have it. `second` is that read, line by line.
+    func spaced(_ first: [String], second: [String], keys: [String] = [], allow: [String] = [], catalogTexts: [String] = []) -> [String] {
+        var u = UntranslatedJob(baseLocale: "en")
+        u.keys = keys
+        u.allow = allow
+        u.texts = catalogTexts
+        return kinds(Untranslated.evaluate(u, lines: lines(first), locale: "en", guardScripts: true, uncorrected: lines(second)).0)
+    }
+
+    func testSpaceBeforeDotIsStillARawKey() {
+        XCTAssertEqual(spaced(["Play", "home .title", "home .shop.title", "nav .tab"], second: ["Play", "home.title", "home.shop.title", "nav.tab"]),
+                       ["raw-key:home .title", "raw-key:home .shop.title", "raw-key:nav .tab"])
+        // A letter read otherwise the second time is the same line.
+        XCTAssertEqual(spaced(["home .title"], second: ["home.titIe"].map { $0.lowercased() }), ["raw-key:home .title"])
+        for t in ["auth.github .button", "auth .github.button"] { XCTAssertEqual(spaced([t], second: ["auth.github.button"]), ["raw-key:\(t)"], t) }
+        XCTAssertEqual(Untranslated.spacedLines(UntranslatedJob(baseLocale: "en"), lines(["Play", "home .title"]), locale: "en"), [1: "home.title"])
+        // A catalog key needs no second read and is named: past the domain rule, in ALL CAPS, and with another separator
+        // (guarded by a catalog string with its words).
+        XCTAssertEqual(kinds(run(["button .no"], [], keys: ["button.no"]).0), ["raw-key:button.no"])
+        XCTAssertEqual(kinds(run(["SETTINGS .SUPPORT"], [], keys: ["settings.support"]).0), ["raw-key:settings.support"])
+        XCTAssertEqual(kinds(run(["daily .bonus"], [pair("daily.bonus", "Daily bonus", "Tagesbonus")], keys: ["daily.bonus"]).0), ["raw-key:daily.bonus"])
+        XCTAssertEqual(kinds(run(["daily .bonus"], [pair("daily_bonus", "Daily bonus", "Tagesbonus")], keys: ["daily_bonus"]).0), ["raw-key:daily_bonus"])
+        XCTAssertEqual(spaced(["home .title"], second: ["home.title"], keys: ["home_title"]), ["raw-key:home_title"])
+        XCTAssertEqual(kinds(run(["game .over..."], [pair("game.over", "Game over", "Spiel vorbei")], keys: ["game.over"]).0), ["raw-key:game.over"])
+    }
+
+    func testTextWithASpaceBeforeADotIsNotARawKey() {
+        // Each matches the pattern once a naive `\s?\.\s*` is closed up and `notKey` has passed it. Drawn with the space,
+        // a line keeps it in the second read too.
+        let naive = ["type .help", "bonjour .merci", "edit .env", "open .gitignore", "export .css", "save .psd", "save .pdt",
+                     "cat .bashre", "edit .env.local", "e .g", "denken .machen .teilen", "denken. machen .teilen", "hello . world"]
+        for line in naive {
+            let k = line.replacingOccurrences(of: "\\s?\\.\\s*", with: ".", options: .regularExpression)
+            XCTAssertTrue(Untranslated.rawKey.firstMatch(in: k, range: NSRange(k.startIndex..., in: k)) != nil && !Untranslated.notKey(k, raw: line), line)
+            XCTAssertEqual(spaced([line], second: [line]), [], line)
+            XCTAssertEqual(spaced([line], second: []), [], line) // no second read (Tesseract), or the line is not in it
+        }
+        // Never a key, whatever the second read says: prose shapes, domains and file names, capitals, digits.
+        for line in ["denken .machen .teilen", "denken. machen .teilen", "hello . world", "home  .title", "go to .help now",
+                     "ASP .net", "asp .net", "save .pdf", "Node .js", "node .js", "edit .env", "edit .env.local", "cat .bashrc", "open .config.toml", "export .css", "www .acme.info", "Hi .there", "3 .5", "prix 3 .50", "fini .", "Alle ..."] {
+            let closed = line.filter { !$0.isWhitespace }
+            XCTAssertTrue(Untranslated.spacedLines(UntranslatedJob(baseLocale: "en"), lines([line]), locale: "en").isEmpty, line)
+            XCTAssertEqual(spaced([line], second: [closed]), [], line)
+        }
+        // The second read must show a key at this line: a domain, a file name, or the key elsewhere on the screen is none.
+        XCTAssertEqual(spaced(["save .pdt"], second: ["save.pdf"]), [])
+        XCTAssertEqual(spaced(["cat .bashre"], second: ["cat.bashrc"]), [])
+        XCTAssertEqual(spaced(["home .title", "Play"], second: ["Play", "home.title"]), [])
+        // A key on the next row, its box overlapping, is that row's key.
+        let rows = { (a: String, b: String) in [
+            RecognizedLine(text: a, rect: CGRect(x: 0.1, y: 0.1, width: 0.5, height: 0.03), confidence: 1),
+            RecognizedLine(text: b, rect: CGRect(x: 0.1, y: 0.129, width: 0.5, height: 0.03), confidence: 1)] }
+        let tight = rows("type .help", "home.title")
+        XCTAssertEqual(kinds(Untranslated.evaluate(UntranslatedJob(baseLocale: "en"), lines: tight, locale: "en", guardScripts: true, uncorrected: tight).0), ["raw-key:home.title"])
+        // A second read that leaves the line undecided: a neighbor that touches it, a piece of it, a longer line, a lost
+        // dot. The first such line in reading order is named.
+        let one = rows("home .title", "nav .tab")
+        let asked = [0: "home.title", 1: "nav.tab"]
+        XCTAssertEqual(Untranslated.unread(asked, one, by: [])?.text, "home .title")
+        XCTAssertEqual(Untranslated.unread(asked, one, by: [one[0]])?.text, "nav .tab")
+        XCTAssertNil(Untranslated.unread(asked, one, by: one))
+        let at = { (x: Double, w: Double, t: String) in [RecognizedLine(text: t, rect: CGRect(x: x, y: 0.1, width: w, height: 0.03), confidence: 1)] }
+        for (second, said) in [
+            (at(0.1, 0.5, "home.title"), true), (at(0.1, 0.5, "Home.titie"), true), (at(0.1, 0.5, "home. title"), true),
+            (at(0.1, 0.5, "home .title"), false), (at(0.1, 0.5, "home . title"), false),
+            (at(0.1, 0.5, "home .title") + at(0.12, 0.4, "home.title"), true),
+            (at(0.1, 0.2, "home") + at(0.35, 0.2, ".title"), nil), (at(0.1, 0.2, "home"), nil), (at(0.1, 0.5, "home title"), nil),
+            (at(0, 0.9, "home.title Play"), nil), (at(0.1, 0.5, "homé.tîtle"), nil), (at(0.1, 0.5, "."), nil),
+            (at(0.1, 0.5, "home.footer"), nil), (at(0.59, 0.4, "home.title"), nil),
+        ] as [([RecognizedLine], Bool?)] {
+            XCTAssertEqual(Untranslated.secondRead("home.title", one[0], second), said, second[0].text)
+            XCTAssertEqual(Untranslated.unread([0: "home.title"], one, by: second) == nil, said != nil, second[0].text)
+        }
+        for (k, t) in [("save.pdt", "save.pdf"), ("form.cab", "form.ca"), ("type.help", "typ.ehelp")] {
+            XCTAssertNil(Untranslated.secondRead(k, at(0.1, 0.5, k.replacingOccurrences(of: ".", with: " ."))[0], at(0.1, 0.5, t)), "two reads disagree")
+        }
+        XCTAssertNil(Untranslated.secondRead("a.b", at(0.1, 0.5, "a .b")[0], at(0.1, 0.5, ".")), "a short key needs its letters")
+        // A file name misread once is text; a listed name that is not last is no file.
+        for (k, t, said) in [("cat.bashre", "cat.bashrc", false), ("bim.title", "bin.title", true), ("auth.githab.button", "auth.github.button", true)] as [(String, String, Bool?)] {
+            XCTAssertEqual(Untranslated.secondRead(k, at(0.1, 0.5, k.replacingOccurrences(of: ".", with: " .", range: k.range(of: ".")))[0], at(0.1, 0.5, t)), said, t)
+        }
+        // Text only when the space is at the same dot; moved, or after two dots, it is undecided.
+        let three = at(0.1, 0.5, "home .shop.title")[0]
+        for (t, said) in [("home.shop.title", true), ("home .shop.title", false), ("home.shop .title", nil), ("home. shop. title", nil)] as [(String, Bool?)] {
+            XCTAssertEqual(Untranslated.secondRead("home.shop.title", three, at(0.1, 0.5, t)), said, t)
+        }
+        XCTAssertEqual(spaced(["home .title"], second: ["Home.title"]), ["raw-key:home .title"])
+        XCTAssertEqual(spaced(["home .title"], second: ["home.footer"]), [], "another key")
+        XCTAssertEqual(spaced(["type .help"], second: ["type.help"], keys: ["type.help"], catalogTexts: ["Type .help"]), [])
+        XCTAssertEqual(kinds(run(["ASP .NET"], [], keys: ["asp.net"], catalogTexts: ["ASP.NET"]).0), [])
+        XCTAssertEqual(kinds(run(["ASP .NET"], [], keys: ["ASP.NET"], catalogTexts: ["ASP.NET"]).0), [])
+        let near = rows("home .title", "home.titles")
+        XCTAssertEqual(kinds(Untranslated.evaluate(UntranslatedJob(baseLocale: "en"), lines: near, locale: "en", guardScripts: true, uncorrected: near).0), ["raw-key:home.titles"])
+        // A key shipped as its own value is a key however Vision spaces it.
+        for t in ["home.title", "home. title", "home .title"] {
+            XCTAssertEqual(spaced([t], second: ["home.title"], catalogTexts: ["home.title"]), ["raw-key:\(t)"], t)
+        }
+        // Lines decided without the second read ask for none: a catalog key, a catalog string, an allowed line, another kind.
+        var u = UntranslatedJob(baseLocale: "en")
+        u.keys = ["home.title", "nav_tab"]
+        u.texts = ["Type .help"]
+        u.allow = ["see .notes", "nav.home"]
+        XCTAssertTrue(Untranslated.spacedLines(u, lines(["home .title", "nav .tab", "type .help", "see .notes", "nav .home"]), locale: "en").isEmpty)
+        XCTAssertEqual(kinds(run(["daily .bonus"], [], keys: ["daily.bonus"], allow: ["daily.bonus"]).0), [])
+        u = UntranslatedJob(baseLocale: "en")
+        u.kinds = ["placeholder"]
+        XCTAssertTrue(Untranslated.spacedLines(u, lines(["home .title"]), locale: "en").isEmpty)
+        // A line that is a catalog string, or is allowed, is text. A dot with a space on both sides is no separator.
+        XCTAssertEqual(spaced(["type .help"], second: ["type.help"], catalogTexts: ["Type .help"]), [])
+        XCTAssertEqual(spaced(["type .help"], second: ["type.help"], allow: ["type .help"]), [])
+        XCTAssertTrue(run(["SETTINGS . SUPPORT"], [], keys: ["settings.support"]).0.isEmpty)
+        XCTAssertTrue(run(["contact .support..."], [], keys: ["contact.support.label"], catalogTexts: ["contact.support@example.com"]).0.isEmpty)
+    }
+
     // TODO-011: a group whose first hit loses to a longer span (D12) is reported at its next surviving window.
     func testGroupReportedAtItsFirstSurvivingWindow() {
         let privacy = pair("settings.privacy", "Privacy", "Datenschutz")

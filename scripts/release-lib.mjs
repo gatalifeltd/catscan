@@ -23,6 +23,27 @@ export const PUBLIC_REPO = "https://github.com/gatalifeltd/catscan";
 export const SERVER_JSON = "packages/mcp/server.json";
 export const PLUGIN_JSON = "plugins/catscan/.claude-plugin/plugin.json";
 export const MARKETPLACE_JSON = ".claude-plugin/marketplace.json";
+// TODO-110: one install per agent platform; every one names the same pinned server.
+export const PLUGIN_MCP_JSON = "plugins/catscan/.mcp.json";
+export const CURSOR_PLUGIN_JSON = "plugins/catscan/.cursor-plugin/plugin.json";
+export const CURSOR_MARKETPLACE_JSON = ".cursor-plugin/marketplace.json";
+export const GEMINI_EXTENSION_JSON = "gemini-extension.json";
+const MCP_PIN = "@catscan/mcp@";
+/** TODO-110 D3: Cursor's install link carries {command, args} as base64 (URL-escaped `=` allowed); `get` is the
+ *  pinned version or null when the value does not decode to that shape, `set` re-encodes with another version. */
+export const CURSOR_CONFIG = {
+  get(v) {
+    try {
+      const pin = JSON.parse(Buffer.from(decodeURIComponent(v), "base64").toString("utf8")).args?.find((a) => typeof a === "string" && a.startsWith(MCP_PIN));
+      return pin ? pin.slice(MCP_PIN.length) : null;
+    } catch { return null; }
+  },
+  set(v, to) {
+    const cfg = JSON.parse(Buffer.from(decodeURIComponent(v), "base64").toString("utf8"));
+    cfg.args = cfg.args.map((a) => (typeof a === "string" && a.startsWith(MCP_PIN) ? `${MCP_PIN}${to}` : a));
+    return Buffer.from(JSON.stringify(cfg)).toString("base64");
+  },
+};
 
 // TODO-094: every place the release version is written, in one list. `bump` moves them and `versionProblems` checks
 // them, so a new carrier is added here once. `lab: true` carriers are required only in the lab (where the landing
@@ -40,6 +61,9 @@ export const JSON_CARRIERS = [
   { file: SERVER_JSON, fields: (m) => [...versionField(m), ...(m.packages || []).map((p) => ({ label: `packages ${p.identifier} version`, obj: p, key: "version" }))] },
   // TODO-059 D11: the plugin manifest is the one carrier of the skills' version; the marketplace entry carries none.
   { file: PLUGIN_JSON, fields: versionField },
+  // TODO-110: the Cursor plugin and the Gemini extension carry the release too.
+  { file: CURSOR_PLUGIN_JSON, fields: versionField },
+  { file: GEMINI_EXTENSION_JSON, fields: versionField },
   // Only the workspace entries: a third-party package that happens to sit at the old version is not ours.
   { file: "package-lock.json", lab: true, fields: (m) => [...versionField(m), ...Object.entries(m.packages || {})
     .filter(([k]) => k === "" || PACKAGES.some((p) => k === `packages/${p}`))
@@ -55,6 +79,15 @@ export const TEXT_CARRIERS = [
   { files: "README.md", re: /(@catscan\/mcp@)([^\s"'`),\]]+)/g, say: "pins @catscan/mcp@", keep: ["<version>"] },
   // The npm page of @catscan/mcp shows the same setup, pinned to the version it ships in.
   { files: "packages/mcp/README.md", re: /(@catscan\/mcp@)([^\s"'`),\]]+)/g, say: "pins @catscan/mcp@" },
+  // TODO-110: the plugin's server and the Gemini extension's server.
+  { files: PLUGIN_MCP_JSON, re: /(@catscan\/mcp@)([^\s"'`),\]]+)/g, say: "pins @catscan/mcp@" },
+  { files: GEMINI_EXTENSION_JSON, re: /(@catscan\/mcp@)([^\s"'`),\]]+)/g, say: "pins @catscan/mcp@" },
+  // TODO-110: the VS Code install links, URL-encoded twice inside https://vscode.dev/redirect?url=.
+  ...["README.md", "docs/recipes/mcp.md"].flatMap((files) => [
+    { files, re: /(%2540catscan%252Fmcp%2540)([0-9A-Za-z.-]+)/g, say: "VS Code link pins @catscan/mcp@" },
+    // TODO-110 D3: the Cursor install link, whose config is base64.
+    { files, re: /(https:\/\/cursor\.com\/install-mcp\?name=catscan&config=)([A-Za-z0-9+/=%]+)/g, say: "Cursor link pins @catscan/mcp@", codec: CURSOR_CONFIG },
+  ]),
   { files: "core/Sources/CatscanCore/Model.swift", re: /(catscanVersion = ")([^"]*)/g, say: "catscanVersion is ", lab: true },
   { files: "test/golden/*/read.jsonl", re: /("catscan":")([^"]*)/g, say: "stamps catscan ", lab: true },
   { files: "docs/recipes/maestro.md", re: /(Tested with catscan )([^\s,]+)/g, say: "says Tested with catscan ", lab: true },
@@ -109,9 +142,11 @@ export function versionProblems(root = ROOT, tag = null) {
       const matches = [...fs.readFileSync(path.join(root, file), "utf8").matchAll(c.re)];
       if (!matches.length && c.lab && lab) problems.push(`${file}: no ${c.say.trim()} found`);
       for (const m of matches) {
-        if (m[2] === version || c.keep?.includes(m[2]) || seen.has(m[2])) continue;
-        seen.add(m[2]);
-        problems.push(`${file} ${c.say}${m[2]}, not ${version}`);
+        const v = c.codec ? c.codec.get(m[2]) : m[2];
+        if (v === null) { problems.push(`${file} ${c.say.trim()}: cannot decode ${m[2]}`); continue; }
+        if (v === version || c.keep?.includes(v) || seen.has(v)) continue;
+        seen.add(v);
+        problems.push(`${file} ${c.say}${v}, not ${version}`);
       }
     }
   }
@@ -140,7 +175,8 @@ const today = () => {
 export function planBump(root, to, { from = null, note = "see CHANGELOG.md", renumber = false, date = today(), released = undefined } = {}) {
   const problems = [];
   const writes = {};
-  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  // TODO-110 D3: a file can be a JSON and a text carrier (gemini-extension.json), so a later edit starts from the earlier one.
+  const read = (f) => writes[f] ?? fs.readFileSync(path.join(root, f), "utf8");
   if (!SEMVER.test(to)) return { writes, problems: [`the new version "${to}" is not X.Y.Z`] };
   if (from !== null && !SEMVER.test(from)) return { writes, problems: [`--from "${from}" is not X.Y.Z`] };
   if (/[|\n]/.test(note)) return { writes, problems: ["--note must be one line without |"] };
@@ -206,10 +242,13 @@ export function planBump(root, to, { from = null, note = "see CHANGELOG.md", ren
     for (const file of files) {
       const text = read(file);
       let found = 0;
-      const out = text.replace(c.re, (all, prefix, v) => {
+      const out = text.replace(c.re, (all, prefix, raw) => {
         found++;
+        const v = c.codec ? c.codec.get(raw) : raw;
+        if (v === null) { problems.push(`${file} ${c.say.trim()}: cannot decode ${raw}`); return all; }
         if (v === to || c.keep?.includes(v)) return all;
         if (v !== old) { stale(file, c.say, v); return all; }
+        if (c.codec) return `${prefix}${c.codec.set(raw, to)}`;
         return c.history && !renumber ? `${prefix}${to} (${note}; ${date}); ${v}` : `${prefix}${to}`;
       });
       if (!found) problems.push(`${file}: no ${c.say.trim()} found to replace`);

@@ -1,5 +1,7 @@
 # Pseudo-localization with catscan
 
+> Commands here assume the global install (`npm install -g @catscan/cli`). In a project or CI, write `npx @catscan/cli` in place of `catscan`.
+
 Find cut-off labels and hardcoded strings before the first translation is ordered. A pseudo build shows every catalog string expanded by about 40%, accented and wrapped in brackets (`Settings` -> `[Šéttíñgš öñé]`). catscan reads its screens with Apple Vision and reports:
 
 - `pseudo-cut` (truncated): a string lost its `[` or `]`, so the UI cut it. `lost: "filler"` means the base text still fits but a 30-40% longer translation will not.

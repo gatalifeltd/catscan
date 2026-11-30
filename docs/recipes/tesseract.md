@@ -1,5 +1,7 @@
 # Recipe: Tesseract for languages Vision cannot read
 
+> Commands here assume the global install (`npm install -g @catscan/cli`). In a project or CI, write `npx @catscan/cli` in place of `catscan`.
+
 catscan's verdicts, catalogs, coverage matrix and CI reports do not depend on one OCR engine. The text itself comes from a reader: Apple Vision on the Neural Engine by default, and [Tesseract](https://github.com/tesseract-ocr/tesseract) for the languages Vision cannot read or misreads (22; `catscan languages` lists them). This page is for projects that ship one of them.
 
 ## Why

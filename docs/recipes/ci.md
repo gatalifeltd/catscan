@@ -45,6 +45,18 @@ Report files are written in addition to stdout, so one run gives console output 
 - **Shards:** run `check --results shard-<group>.json` per shard with no expectation flags, then `catscan results merge shard-*.json --expect-locales-from locales --out catscan-results.json` in a final job that runs even when a shard failed (`if: ${{ !cancelled() }}` on GitHub). A shard that never ran shows as missing.
 - **Devices:** with a device dimension in the matrix (iOS and Android, or a small and a large phone), pass `--device <label>` to each shard's `check` and `--expect-devices ios,android` to the merge, so a device whose job never ran shows as missing. Give every job of one release the same `--build` and `--build-version`, and pin one catscan version for all of them ([Device axis](../results.md#device-axis)).
 
+## Which locales to run
+
+catscan reads the screenshots your tests already take, so check them in the same run; it needs no schedule of its own. What costs time is capturing a screen in another locale. On a suite where that is cheap, run every locale on every change. Where it is slow (simulators, emulators, devices), choose by what changed:
+
+| What changed | Locales to capture |
+| --- | --- |
+| One locale's strings | That locale |
+| Layout, components, fonts | The base locale, the [pseudo locale](./pseudo.md), the language with the longest strings, and one locale per script you ship (for example Japanese and Arabic) |
+| A release candidate | Every locale |
+
+Pass `--expect-locales` the locales you chose (`--expect-locales de,ja,ar`), so a locale that did not arrive fails the job. [Changed-only review](#changed-only-review) keeps the reading short on the full run.
+
 ## Changed-only review
 
 Between releases most screens keep their text. With `--baseline` the job compares each locale x screen cell with an approved run and names the cells to review ([`docs/results.md`](../results.md#changed-only-review)); under `--format github` the job summary adds the summary line and a table of those cells with their added and removed lines, capped like the failure table. Annotations, JUnit and Code Quality stay failures only: a change is not a test failure.

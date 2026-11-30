@@ -8,7 +8,7 @@ Never put that path in a diff.
 
 | Point | Surface | Needs |
 | --- | --- | --- |
-| Screenshots in a folder after a run (any runner) | CLI step | nothing new |
+| Screenshots in a folder after a run (any runner; Cypress, Selenium, WebdriverIO, Appium, UiDevice and XCUITest capture: `stacks.md`) | CLI step | nothing new |
 | Playwright test that draws canvas or DOM text | Playwright matcher | `@catscan/playwright`, `@playwright/test` >= 1.50 |
 | Maestro flows with `takeScreenshot` | Maestro recipe | Maestro, a simulator or emulator |
 | The suite runs in CI on a Mac runner | CI step | a macOS arm64 runner |

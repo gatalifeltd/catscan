@@ -32,7 +32,7 @@ function setup() {
 
 /** Runs the CLI. Returns { code, stdout, stderr, json } (json: parsed stdout lines). */
 function cli(args, { cwd = synthDir, input, env = {}, timeout } = {}) {
-  // TODO-089 D4: Vision under 3-4 concurrent heavy runs on one Mac can pass the 60 s per-image deadline for an image
+  // TODO-089 D4: Vision under 3-4 concurrent heavy runs on one Mac can pass the per-image deadline for an image
   // it reads alone in 3 s. Tests check results, not speed, so they wait 180 s unless the test sets the deadline.
   const own = "CATSCAN_VISION_TIMEOUT" in env || "CATSCAN_VISION_TIMEOUT" in process.env;
   const r = spawnSync(process.execPath, [CLI, ...args], {

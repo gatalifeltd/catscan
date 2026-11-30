@@ -1,6 +1,6 @@
 {
   "name": "@catscan/cli-darwin-arm64",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "The signed and notarized catscan-core binary for Apple silicon Macs. Installed automatically with @catscan/cli, @catscan/mcp and @catscan/playwright; not installed directly.",
   "license": "Apache-2.0",
   "repository": { "type": "git", "url": "git+https://github.com/gatalifeltd/catscan.git", "directory": "packages/cli-darwin-arm64" },

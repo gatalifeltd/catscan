@@ -2,6 +2,39 @@
   "schema": 1,
   "releases": [
     {
+      "version": "1.0.5",
+      "state": {
+        "protocol": 23,
+        "results_schema": [
+          1,
+          2
+        ],
+        "doctor_schema": "https://catscan.dev/schema/doctor-1.json",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "changes": [
+        {
+          "kind": "output",
+          "id": "raw-key-space-before-dot",
+          "text": "`untranslated` reports a line that is a key with one space before its dot (`home .title`) as `raw-key`, so a run that passed can now fail, or end in an error (exit 4) when the line cannot be read again.",
+          "opt_out": "`--allow` with the line"
+        },
+        {
+          "kind": "output",
+          "id": "vision-timeout-90",
+          "text": "an image or video frame gets 90 s in Vision before `vision-timeout`, up from 60 s, so a stuck screen takes longer to fail.",
+          "opt_out": "`CATSCAN_VISION_TIMEOUT=60`"
+        }
+      ]
+    },
+    {
       "version": "1.0.4",
       "state": {
         "protocol": 23,

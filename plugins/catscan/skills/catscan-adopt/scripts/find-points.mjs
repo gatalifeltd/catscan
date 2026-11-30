@@ -71,6 +71,8 @@ const CODE = ['*.html', '*.htm', '*.js', '*.mjs', '*.cjs', '*.jsx', '*.ts', '*.m
   '*Fastfile', '*Snapfile', '*Screengrabfile'];
 // Playwright's languages only for page.screenshot(): XCUIScreen.main.screenshot() (Swift) is the XCUITest rule.
 const WEB = ['*.js', '*.mjs', '*.cjs', '*.jsx', '*.ts', '*.mts', '*.cts', '*.tsx', '*.py', '*.java', '*.cs'];
+const JS = ['*.js', '*.mjs', '*.cjs', '*.jsx', '*.ts', '*.mts', '*.cts', '*.tsx'];
+const JVM = ['*.kt', '*.kts', '*.java'];
 const AGENT = ['*AGENTS.md', '*CLAUDE.md', '*GEMINI.md', '*.mdc', '*copilot-instructions.md'];
 // Build output and vendored code: a match there is not where the developer writes tests.
 const SKIP_DIRS = ['node_modules', 'dist', 'dist-*', 'build', 'out', '.next', '.expo', 'coverage', 'vendor', 'Pods',
@@ -81,9 +83,23 @@ const SKIP = SKIP_DIRS.filter((d) => d !== 'build').map((d) => `:(exclude,glob)*
 
 // kind: unchecked-shot (a), pixel-text (b), canvas-text (c), locale-folder (d), video (e).
 const RULES = [
-  { kind: 'unchecked-shot', producer: 'playwright-screenshot', re: String.raw`\.screenshot\(`, specs: WEB },
+  // cy.screenshot() and a Selenium element's .screenshot() are the same text: the receiver tells them apart.
+  { kind: 'unchecked-shot', producer: 'playwright-screenshot', re: String.raw`\.screenshot\(`, specs: WEB, call: /\.screenshot\(/g, pick: (h, m) => webShot(h, m.index) },
   { kind: 'unchecked-shot', producer: 'maestro-takeScreenshot', re: String.raw`takeScreenshot:` },
-  { kind: 'unchecked-shot', producer: 'detox-takeScreenshot', re: String.raw`device\.takeScreenshot\(` },
+  { kind: 'unchecked-shot', producer: 'detox-takeScreenshot', re: String.raw`device\.takeScreenshot\(`, specs: CODE.filter((g) => !JVM.includes(g)) },
+  // Detox tests are JavaScript or TypeScript: the same call in Kotlin or Java is UiAutomator's.
+  { kind: 'unchecked-shot', producer: 'android-uidevice', re: String.raw`\.takeScreenshot\(`, specs: JVM, call: /\.takeScreenshot\(/g, pick: (h, m) => uiDevice(h, m) && 'android-uidevice' },
+  // WebdriverIO (and Appium through it), then its visual service and that service's snapshot matchers.
+  { kind: 'unchecked-shot', producer: 'webdriverio-screenshot', re: String.raw`\.saveScreenshot\(`, specs: JS, call: /\.saveScreenshot\(/g, pick: (h, m) => { const c = chain(h, m.index); return (own(c) || c.some((n) => /^\$\$?\(\)$/.test(n)) || (imports(h, WDIO) && element(c))) && 'webdriverio-screenshot'; } },
+  { kind: 'unchecked-shot', producer: 'webdriverio-screenshot', re: String.raw`\.save(Screen|Element|FullPageScreen|TabbablePage)\(`, specs: JS, call: /\.save(?:Screen|Element|FullPageScreen|TabbablePage)\(/g, pick: (h, m) => own(chain(h, m.index)) && 'webdriverio-screenshot' },
+  { kind: 'pixel-text', producer: 'webdriverio-visual', re: String.raw`\.check(Screen|Element|FullPageScreen|TabbablePage)\(`, specs: JS, call: /\.check(?:Screen|Element|FullPageScreen|TabbablePage)\(/g, pick: (h, m) => own(chain(h, m.index)) && 'webdriverio-visual' },
+  { kind: 'pixel-text', producer: 'webdriverio-visual', re: String.raw`\.toMatch(Screen|Element|FullPage|TabbablePage)Snapshot\(`, specs: JS, call: /\.toMatch(?:Screen|Element|FullPage|TabbablePage)Snapshot\(/g, pick: () => 'webdriverio-visual' },
+  // Selenium in each of its languages; the Appium clients for Python, Java, C# and Ruby share these calls.
+  { kind: 'unchecked-shot', producer: 'selenium-screenshot', re: String.raw`\.takeScreenshot\(`, specs: JS, call: /\.takeScreenshot\(/g, pick: (h, m) => jsTake(h, m.index) },
+  { kind: 'unchecked-shot', producer: 'selenium-screenshot', re: String.raw`\.(save_screenshot|save_full_page_screenshot|get_(full_page_)?screenshot_as_(file|png|base64))\(`, specs: ['*.py'], call: /\.(?:save_screenshot|save_full_page_screenshot|get_(?:full_page_)?screenshot_as_(?:file|png|base64))\(/g, pick: (h, m) => { const c = chain(h, m.index); return (own(c) || (imports(h, PY) && element(c))) && 'selenium-screenshot'; } },
+  { kind: 'unchecked-shot', producer: 'selenium-screenshot', re: String.raw`\.getScreenshotAs(<[^>]*>)?\(`, specs: JVM, call: /\.getScreenshotAs(?:<[^>]*>)?\(/g, pick: (h, m) => { const c = chain(h, m.index); return (own(c) || (imports(h, JAVA) && element(c)) || /\bOutputType\b/.test(h.text)) && 'selenium-screenshot'; } },
+  { kind: 'unchecked-shot', producer: 'selenium-screenshot', re: String.raw`\.(Get|Take)Screenshot\(`, specs: ['*.cs'], call: /\.(?:Get|Take)Screenshot\(/g, pick: (h, m) => { const c = chain(h, m.index); return (own(c) || (imports(h, CSHARP) && element(c))) && 'selenium-screenshot'; } },
+  { kind: 'unchecked-shot', producer: 'selenium-screenshot', re: String.raw`(^|[^A-Za-z0-9_:])(save_screenshot|save_full_page_screenshot|screenshot_as)([][:space:](),;}.&]|$)`, specs: ['*.rb'], call: /(?<![\w:])(?:save_screenshot|save_full_page_screenshot|screenshot_as)(?=[\s(),;}\].&]|$)/g, pick: (h, m) => ruby(h, m) && 'selenium-screenshot' },
   { kind: 'unchecked-shot', producer: 'simctl-screenshot', re: String.raw`simctl[[:space:]]+io[[:space:]].*screenshot` },
   { kind: 'unchecked-shot', producer: 'adb-screencap', re: String.raw`adb.*screencap|screencap[[:space:]]+-p` },
   { kind: 'unchecked-shot', producer: 'xcuitest-screenshot', re: String.raw`XCUIScreen\.main\.screenshot\(|XCTAttachment\(screenshot` },
@@ -148,6 +164,180 @@ const callHasPath = (h) => {
   for (let k = 1; open(t) > 0 && k <= 20; k++) t += `\n${lineAt(h.file, h.line + k)}`;
   return /\bpath\s*[:=]/.test(t);
 };
+// ---------- the receiver of a call (the rules with `pick`) ----------
+const ext = (f) => f.slice(f.lastIndexOf('.') + 1);
+const imported = new Map();
+const imports = (h, re) => {
+  const key = `${h.file}\0${re}`;
+  if (!imported.has(key)) { lineAt(h.file, 1); imported.set(key, re.test(blobLines.get(h.file).join('\n'))); }
+  return imported.get(key);
+};
+// Comments are told line by line, with no state a misread quote could carry on: in doubt the call stays a candidate,
+// since the agent opens every one and a lost one is lost silently.
+const commentStarts = new Map();
+const commentStart = (file, n) => { // the column where the line's own // or # comment starts
+  const key = `${file}\0${n}`;
+  if (commentStarts.has(key)) return commentStarts.get(key);
+  const text = lineAt(file, n);
+  const mark = /^(py|rb)$/.test(ext(file)) ? '#' : '//';
+  let quote = null;
+  let at = Infinity;
+  for (let i = 0; i < text.length && at === Infinity; i++) {
+    const c = text[i];
+    if (quote) { if (c === '\\') i++; else if (c === quote) quote = null; }
+    else if (c === '"' || c === "'" || c === '`') quote = c;
+    else if (text.startsWith(mark, i) && !(ext(file) === 'rb' && text.startsWith('#{', i)) && (i === 0 || /[\s;,(){}]/.test(text[i - 1]))) at = i;
+  }
+  commentStarts.set(key, at);
+  return at;
+};
+// Whole lines inside a block comment, a Python docstring (where one can stand) or Ruby's =begin, when it closes.
+const blocks = new Map();
+const blockLines = (file) => {
+  if (blocks.has(file)) return blocks.get(file);
+  lineAt(file, 1);
+  const lines = blobLines.get(file);
+  const out = new Map(); // line -> the column where the comment ends, Infinity when it runs on
+  const py = ext(file) === 'py';
+  const rb = ext(file) === 'rb';
+  let before = ''; // Python: the last line that holds code, with its indent
+  let none = false; // no end mark further on
+  for (let n = 1; n <= lines.length; n++) {
+    const text = lines[n - 1];
+    const t = text.trim();
+    // `/*.png` is a glob in a template literal, no comment.
+    const open = rb ? text.match(/^=begin\b/) : py ? t.match(/^[rRuU]?("""|''')/) : t.match(/^\/\*(?=[\s*!]|$)/);
+    // A docstring stands first in the file or under a def or class; a closing mark of another string does not.
+    const stands = !py || before === '' || (/^\s*\).*:$/.test(before) || (/^\s*(async\s+)?(def|class)\b/.test(before) && before.endsWith(':') && text.search(/\S/) > before.search(/\S/)));
+    if (open && stands && !none) {
+      const end = rb ? '=end' : py ? open[1] : '*/';
+      const from = text.indexOf(open[0]) + open[0].length;
+      let m = n;
+      let col = -1;
+      for (; m <= lines.length; m++) {
+        col = rb ? (lines[m - 1].startsWith(end) ? 0 : -1) : lines[m - 1].indexOf(end, m === n ? from : 0);
+        if (col >= 0) break;
+      }
+      if (col < 0) none = true;
+      else {
+        for (let k = n; k < m; k++) out.set(k, Infinity);
+        out.set(m, col + end.length);
+        if (py) before = '"""';
+        n = m;
+        continue;
+      }
+    }
+    if (py && t && !t.startsWith('#')) before = text.slice(0, commentStart(file, n)).trimEnd();
+  }
+  blocks.set(file, out);
+  return out;
+};
+// A quote between the mark and the call may be a string the reader misread (a regex with one quote): in doubt, a call.
+const commented = (h, at) => {
+  const start = commentStart(h.file, h.line);
+  return at > start && (!h.text.slice(0, start).trim() || !/['"`]/.test(h.text.slice(start, at)));
+};
+const isCall = (h, at) => !commented(h, at) && at >= (blockLines(h.file).get(h.line) ?? 0);
+// The names of the chain before a call, root first: `cy.get('x').screenshot(` gives ['cy', 'get()']. A chain may
+// start up to 30 lines above. A cast or an awaited call in parentheses gives its text as the root.
+const chain = (h, at) => {
+  const above = [];
+  for (let n = Math.max(1, h.line - 30); n < h.line; n++) above.push(lineAt(h.file, n).slice(-4000).slice(0, commentStart(h.file, n)));
+  // A bundled line can be megabytes.
+  const t = above.concat(h.text.slice(Math.max(0, at - 4000), at)).join('\n').slice(-4000);
+  let i = t.length;
+  const names = [];
+  const spaces = () => { while (i > 0 && /[\s\\]/.test(t[i - 1])) i--; }; // a backslash continues a Python line
+  const group = () => { // the index of the bracket that opens the one before i
+    let depth = 0;
+    for (let k = i - 1; k >= 0; k--) {
+      const c = t[k];
+      if (c === '"' || c === "'" || c === '`') { const q = t.lastIndexOf(c, k - 1); if (q >= 0 && k > 0) k = q; }
+      else if (/[)\]}]/.test(c)) depth++;
+      else if (/[([{]/.test(c) && --depth === 0) return k;
+    }
+    return -1;
+  };
+  for (;;) {
+    spaces();
+    while (i > 0 && /[?!&]/.test(t[i - 1])) i--;
+    let call = '';
+    let inner = '';
+    while (i > 0 && /[)\]]/.test(t[i - 1])) {
+      const k = group();
+      if (k < 0) return names;
+      inner = t.slice(k + 1, i - 1);
+      if (t[i - 1] === ')') call = '()';
+      i = k;
+    }
+    // The type arguments of a call: cy.get<HTMLElement>('#x').
+    if (call && t[i - 1] === '>' && t[i - 2] !== '=') {
+      let depth = 0;
+      let open = i - 1;
+      for (; open >= 0; open--) { if (t[open] === '>') depth++; else if (t[open] === '<' && --depth === 0) break; }
+      if (open >= 0) i = open;
+    }
+    let k = i;
+    while (k > 0 && /[\w$]/.test(t[k - 1])) k--;
+    const name = t.slice(k, i);
+    // `await (x).y(`: a keyword before a group is no call.
+    if (!name || /^(await|return|yield|in|of|if|and|or|not)$/.test(name)) { if (inner) names.unshift(`(${inner})`); return names; }
+    names.unshift(name + call);
+    i -= name.length;
+    spaces();
+    if (t[i - 1] !== '.') return names;
+    i--;
+  }
+};
+// The tool's own object: browser, driver, selenium (pytest-selenium, Django), this.driver, getDriver(), webDriver, ((TakesScreenshot) driver).
+const own = (c) => /(driver|browser)s?(\(\))?$/i.test(c.at(-1) ?? '') || c.at(-1) === 'selenium' || (/^\(/.test(c.at(-1) ?? '') && /(driver|browser)s?(\W*$|\s+as\b)|TakesScreenshot/i.test(c.at(-1)));
+// In a file that imports the tool any element takes a screenshot, the project's own objects do not.
+const element = (c) => c.length > 0 && !/^(this|self|super|base|app|game|page|device|helpers?|utils?|\w*App|\w*Page|\w*Screen|pyautogui|pyscreeze)(\(\))?$/.test(c.at(-1));
+// WebdriverIO specs often import nothing: their runner injects browser and $.
+const WDIO = /['"](webdriverio|@wdio\/[\w-]+)['"]|\bawait\s+\$\$?\(|\bbrowser\.(url|execute|\$\$?)\(/;
+const WDIO_IMPORT = /['"](webdriverio|@wdio\/[\w-]+)['"]/;
+const SELENIUM_JS = /['"](selenium-webdriver|appium)(\/[\w./-]+)?['"]/;
+const PY = /^[ \t]*(from|import)\s+(selenium|appium)\b/m;
+const JAVA = /\borg\.openqa\.selenium\b|\bio\.appium\b/;
+const CSHARP = /\bOpenQA\.(Selenium|Appium)\b/;
+const RUBY = /\b(selenium|appium|capybara)/i;
+const webShot = (h, at) => {
+  const c = chain(h, at);
+  if (/\.[cm]?[jt]sx?$/.test(h.file) && !imports(h, /['"](@playwright\/test|playwright(-core)?)['"]/)) {
+    // A chain this reader cannot follow (a regex literal in it) is still Cypress's in a Cypress spec.
+    const spec = /\.cy\.[jt]sx?$|(^|\/)cypress\//.test(h.file) && /^\s*\.screenshot\(/.test(h.text);
+    // Cypress commands are not awaited: `await cy.` is a variable of that name.
+    if ((c[0] === 'cy' && !/\bawait\s+cy\b/.test(h.text.slice(Math.max(0, at - 400), at))) || (spec && c[0] !== 'page')) return isCall(h, at) && 'cypress-screenshot';
+  }
+  if (ext(h.file) === 'py' && imports(h, PY) && !imports(h, /\bplaywright\b/) && element(c) && !callHasPath(h)) return isCall(h, at) && 'selenium-screenshot';
+  return 'playwright-screenshot';
+};
+// What follows an opening parenthesis, on its line or the next.
+const argument = (h, at) => [h.text.slice(at), ...[1, 2, 3].map((k) => lineAt(h.file, h.line + k))].map((l) => l.trim()).find((l) => l && !l.startsWith('//')) ?? '';
+// WebDriver's call takes nothing (an element's: whether to scroll), so `driver.takeScreenshot(name)` is a wrapper's.
+const jsTake = (h, at) => {
+  if (!/^(true|false)?\s*\)/.test(argument(h, at + '.takeScreenshot('.length))) return null;
+  const c = chain(h, at);
+  const selenium = imports(h, SELENIUM_JS);
+  if (!own(c)) return element(c) && (selenium ? 'selenium-screenshot' : imports(h, WDIO_IMPORT) && 'webdriverio-screenshot');
+  if (imports(h, WDIO)) return 'webdriverio-screenshot';
+  return selenium || /driver|selenium/i.test(c.at(-1)) ? 'selenium-screenshot' : 'webdriverio-screenshot';
+};
+// UiDevice saves to a File; its call with no argument returns a bitmap and saves nothing.
+const uiDevice = (h, m) => {
+  const c = chain(h, m.index);
+  return !argument(h, m.index + m[0].length).startsWith(')') && (/device(\(\))?$/i.test(c.at(-1) ?? '') || (c.includes('UiDevice') && c.at(-1) === 'getInstance()'))
+    // A base class may hold the device, so a test that only calls it names no UiDevice.
+    && (imports(h, /\bUiDevice\b/) || (/^(m?ui|m)?device$/i.test(c.at(-1) ?? '') && /(^|\/)([^/]*Test[^/]*|tests?)\//.test(h.file)));
+};
+const ruby = (h, m) => {
+  const before = h.text.slice(0, m.index);
+  if (/\bdef\s+(self\.)?$/.test(before)) return false;
+  // Capybara's session is `page`; its DSL takes the call with no receiver.
+  if (!/\.$/.test(before)) return m[0] !== 'screenshot_as' && /(^|[=;({|&]|\b(then|do|return|and|or|if|unless))\s*$/.test(before) && (imports(h, RUBY) || /(^|\/)(spec|features|test)\//.test(h.file));
+  const c = chain(h, before.length - 1);
+  return own(c) || c.at(-1) === 'page' || (imports(h, RUBY) && element(c));
+};
 const fullText = new WeakMap(); // evidence is cut at 160 chars; the locale token can sit past it
 // One line, one candidate: a store-art or locale-image-path hit on a line an earlier rule took is dropped.
 const seen = new Set();
@@ -156,23 +346,33 @@ for (const rule of RULES) {
   for (const h of grep(rule, rule.specs ?? CODE, rule.flags)) {
     // A probe (`ffmpeg -version`) writes nothing; a line that also has an input does.
     if (rule.producer === 'ffmpeg' && /['"\s]-version['"\s,\]]/.test(h.text) && !/['"\s]-i['"\s,]/.test(h.text)) continue;
+    const producers = !rule.pick ? [rule.producer] : [...new Set([...h.text.matchAll(rule.call)]
+      .filter((m) => rule.producer === 'playwright-screenshot' || isCall(h, m.index)).map((m) => rule.pick(h, m)).filter(Boolean))];
+    if (!producers.length) continue;
     const at = `${h.file}\0${h.line}`;
     if (LATE.has(rule.producer) && seen.has(at)) continue;
     seen.add(at);
-    const shot = rule.kind === 'unchecked-shot';
-    // A screenshot attached to the report with no path saves no file: its own group, listed as a dropped line.
-    // A path (`path:`, Python `path=`) in the call keeps it a saved shot, attached or not; options split over
-    // later lines are read up to the call's closing parenthesis.
-    // `body:` may end the line above: a bare `await page.screenshot(),` is then the field's value (and only then:
-    // a bare call in a `writeFile(` argument list saves a file). `body: T =` (a variable or class property) is a declaration, no field.
-    const attached = rule.producer === 'playwright-screenshot'
-      && (/\.attach\(|(?<!\b(?:const|let|var)\s+)\bbody\s*:(?!\s*[\w$.<>[\]|&,\s]+(?<![|&<!]|\s>)=(?![=>]))/.test(h.text)
-        || (/^\s*\(?\s*(await\s+)?[\w$]+(\([^)]*\))?(\.[\w$]+(\([^)]*\))?)*\.screenshot\(\s*(\{[^}]*\})?\s*\)\s*\)?\s*,?\s*$/.test(h.text)
-          && /\bbody\s*:\s*\(?\s*$/.test(lineAt(h.file, h.line - 1))))
-      && !callHasPath(h);
-    const c = { file: h.file, line: h.line, kind: shot && !attached && LOCALE_VAR.test(h.text) ? 'locale-folder' : rule.kind,
-      producer: attached ? 'report-attachment' : rule.producer, evidence: h.text.trim().slice(0, 160) };
-    candidates.push(c); fullText.set(c, h.text);
+    for (const producer of producers) {
+      // Two calls of one producer on a line can come from two rules.
+      if (rule.pick && producer !== 'playwright-screenshot') {
+        if (seen.has(`${at}\0${rule.kind}\0${producer}`)) continue;
+        seen.add(`${at}\0${rule.kind}\0${producer}`);
+      }
+      const shot = rule.kind === 'unchecked-shot';
+      // A screenshot attached to the report with no path saves no file: its own group, listed as a dropped line.
+      // A path (`path:`, Python `path=`) in the call keeps it a saved shot, attached or not; options split over
+      // later lines are read up to the call's closing parenthesis.
+      // `body:` may end the line above: a bare `await page.screenshot(),` is then the field's value (and only then:
+      // a bare call in a `writeFile(` argument list saves a file). `body: T =` (a variable or class property) is a declaration, no field.
+      const attached = producer === 'playwright-screenshot'
+        && (/\.attach\(|(?<!\b(?:const|let|var)\s+)\bbody\s*:(?!\s*[\w$.<>[\]|&,\s]+(?<![|&<!]|\s>)=(?![=>]))/.test(h.text)
+          || (/^\s*\(?\s*(await\s+)?[\w$]+(\([^)]*\))?(\.[\w$]+(\([^)]*\))?)*\.screenshot\(\s*(\{[^}]*\})?\s*\)\s*\)?\s*,?\s*$/.test(h.text)
+            && /\bbody\s*:\s*\(?\s*$/.test(lineAt(h.file, h.line - 1))))
+        && !callHasPath(h);
+      const c = { file: h.file, line: h.line, kind: shot && !attached && LOCALE_VAR.test(h.text) ? 'locale-folder' : rule.kind,
+        producer: attached ? 'report-attachment' : producer, evidence: h.text.trim().slice(0, 160) };
+      candidates.push(c); fullText.set(c, h.text);
+    }
   }
 }
 for (const h of grep(AGENT_RULE, AGENT, ['-i'])) {

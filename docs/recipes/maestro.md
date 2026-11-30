@@ -2,7 +2,7 @@
 
 Maestro checks screens through the accessibility tree. Text drawn by a game engine, a canvas or a web view without accessibility labels is invisible to `assertVisible`, so a screen can show a raw key or the wrong language and still pass. catscan reads the screenshots your flows already take, with Apple Vision on the Mac, and fails on raw keys, untranslated strings, missing text and cut-off labels.
 
-Maestro's `runScript` sandbox cannot start processes, so catscan runs next to the flow, not inside a step. Tested with catscan 1.0.4, Maestro 2.6.0, Xcode 27.2 (iOS 27.2 simulator) and an Android 16 QPR2 emulator (API 36.1); [`results/maestro-e2e/`](../../results/maestro-e2e/) has every version of the last end-to-end run.
+Maestro's `runScript` sandbox cannot start processes, so catscan runs next to the flow, not inside a step. Tested with catscan 1.0.5, Maestro 2.6.0, Xcode 27.2 (iOS 27.2 simulator) and an Android 16 QPR2 emulator (API 36.1); [`results/maestro-e2e/`](../../results/maestro-e2e/) has every version of the last end-to-end run.
 
 ## Install
 
@@ -13,7 +13,7 @@ Maestro's `runScript` sandbox cannot start processes, so catscan runs next to th
    catscan doctor
    ```
 
-   The commands on this page call `catscan` on PATH: install with `-g` as above, or install it in the project (`npm install -D @catscan/cli`) and prefix each with `npx -p @catscan/cli`.
+   The commands on this page call `catscan` on PATH: install with `-g` as above, or install it in the project (`npm install -D @catscan/cli`) and write `npx @catscan/cli` in place of `catscan`.
 
 2. Maestro 2.6.0 (`curl -fsSL "https://get.maestro.mobile.dev" | MAESTRO_VERSION=2.6.0 bash`), plus Xcode for iOS, or the Android SDK with an API 33+ emulator for Android.
 
@@ -168,7 +168,7 @@ FAIL  shots/ios/settings.de.png
 | `run-all: text-size-not-default` | An earlier run was killed before it set the default size back | the restore command in the message, then rerun |
 | `run-all: text-size-reset` | A default run found the device at another size | nothing: it set the default size before any flow |
 | `run-all: text-size-set-failed` (exit 5) | The device is not booted or not the one in `MAESTRO_UDID` | `xcrun simctl list devices booted` or `adb devices`, then `export MAESTRO_UDID=<id>` |
-| `vision-timeout` (exit 4) on one screenshot | The Mac is busy (an emulator, other jobs) and Vision missed its 60 s deadline | rerun, or `export CATSCAN_VISION_TIMEOUT=180` before `run-all.sh` |
+| `vision-timeout` (exit 4) on one screenshot | The Mac is busy (an emulator, other jobs) and Vision missed its 90 s deadline | rerun, or `export CATSCAN_VISION_TIMEOUT=180` before `run-all.sh` |
 
 ## Versions
 

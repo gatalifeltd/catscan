@@ -1,7 +1,8 @@
 # Capturing element dumps for `--boxes`
 
 `catscan truncated`, `catscan overlap`, `catscan fit`, `catscan contrast` and `catscan untranslated --pseudo` read element boxes with
-`--boxes`: one `<screen>.boxes.json` sidecar per screenshot, with each element's box and the full text
+`--boxes` (commands here assume the global install, `npm install -g @catscan/cli`; in a project or CI write `npx @catscan/cli`
+instead of `catscan`): one `<screen>.boxes.json` sidecar per screenshot, with each element's box and the full text
 it should show. Your e2e tests already know both, so save the element dump at the same moment as the
 screenshot, then convert it with `catscan boxes` ([cli.md](./cli.md#boxes)).
 
@@ -12,6 +13,22 @@ and text cut off by a panel ([cli.md](./cli.md#boxes)). They mark tappable eleme
 rows): sidecars converted by an older catscan may have no `control`, so reconvert the saved dumps with
 `catscan boxes` to get it. Save the base locale's screens (`en`) in the same tree, so `fit --layout` pairs
 each screen with its one-row reference ([cli.md](./cli.md#wrapped-labels-and-one-word-last-rows)).
+
+## A cut label the accessibility tree calls complete
+
+A test that asserts on a label's text cannot see an ellipsis: the accessibility tree and the DOM hold the
+string the app set, not the part that was drawn. Save the screenshot and the element dump together
+([XCUITest](#xcuitest-ios-apps), [Android](#android-uiautomator-or-espresso),
+[Appium](#appium-ios-and-android), [Maestro](#maestro), [Playwright](#playwright-web)), convert the dump, and run `truncated` with it:
+
+```bash
+catscan boxes xcuitest shots/de/settings.xcui.txt > shots/de/settings.boxes.json
+catscan truncated shots/de --locale de --boxes shots/de
+```
+
+A label drawn as `Einstellun` whose element says `Einstellungen` is a finding (`prefix`), and so is one that
+ends in an ellipsis its full string does not have (`ellipsis`). Without a dump, `--catalog` gives the full
+strings instead ([cli.md](./cli.md#truncated)).
 
 ## Where files go
 
@@ -42,7 +59,8 @@ so a wrong dump shows up before you capture them all.
 
 Simulator runs share the Mac's file system, so the test can write straight into your screenshot
 folder. Set `CATSCAN_CAPTURE_DIR` in the test scheme's environment (Edit Scheme > Test > Arguments)
-to the absolute path of `shots/<locale>`, and launch the app in the locale under test
+to the absolute path of `shots/<locale>`, or in CI pass it through xcodebuild, as in
+`TEST_RUNNER_CATSCAN_CAPTURE_DIR="$PWD/shots/de" xcodebuild test ...` (without it `capture` writes nothing), and launch the app in the locale under test
 (`app.launchArguments += ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]`).
 
 ```swift
@@ -73,15 +91,48 @@ fun capture(screen: String) {
 }
 ```
 
-Then pull the folder into place on the Mac:
+Then pull the folder into place on the Mac. A Gradle connected test task can uninstall the app when it ends, and
+its files go with it: install the app and test APKs yourself and run them with `adb shell am instrument`, then pull.
 
 ```bash
 adb pull /sdcard/Android/data/<package>/files/catscan/. shots/<locale>/
 ```
 
 Switch the locale per run with your test setup, or with
-`adb shell cmd locale set-system-locales de-DE` (API 33+) before the run. The hierarchy is in screen
+`adb shell cmd locale set-app-locales <package> --locales de` (API 33+) before the run. The hierarchy is in screen
 pixels, so the converter needs the screenshot (`--image`) to normalize it.
+
+## Appium (iOS and Android)
+
+Start the session in the locale under test (`appium:language` and `appium:locale` capabilities). Once the screen has
+settled (longer after a rotation), save the screenshot and the element dump. With WebdriverIO on iOS (XCUITest
+driver), where the `description` format is the dump catscan reads and the default page source XML is not:
+
+```js
+import { mkdirSync, writeFileSync } from 'node:fs'
+
+mkdirSync('shots/de', { recursive: true })
+await driver.saveScreenshot('shots/de/settings.png')
+const dump = await driver.execute('mobile: source', { format: 'description' })
+writeFileSync('shots/de/settings.xcui.txt', dump)
+```
+
+On Android (UiAutomator2 driver) the page source names its tags after view classes and catscan reads `node` tags:
+
+```js
+import { mkdirSync, writeFileSync } from 'node:fs'
+
+mkdirSync('shots/de', { recursive: true })
+await driver.saveScreenshot('shots/de/settings.png')
+const dump = (await driver.getPageSource()).replace(/<(\/?)(?!hierarchy\b|\?)[\w.$]+/g, '<$1node')
+writeFileSync('shots/de/settings.uia.xml', dump)
+```
+
+Convert them as in [Convert the dumps](#convert-the-dumps): `.xcui.txt` with `catscan boxes xcuitest`, `.uia.xml`
+with `catscan boxes uiautomator --image`. On Android, a `dump-no-text` warning means the tags were not renamed; do
+not run `adb shell uiautomator dump` while the Appium session is open, it fails. Run on 2026-11-30 with
+Appium 4.0.2, XCUITest driver 13.8.5 (iOS 27.2 simulator), UiAutomator2 driver 10.4.1 (Android 16 emulator) and
+WebdriverIO 10.2.0 on a SwiftUI and a Kotlin Compose app; real devices and other view kits were not tried.
 
 ## Maestro
 
@@ -156,6 +207,13 @@ async function capture(page, dir, screen) {
   require("fs").writeFileSync(`${dir}/${screen}.pw.json`, JSON.stringify(await page.evaluate(collect)));
 }
 ```
+
+In other web tools run `collect` in the page and write its result as `<screen>.pw.json`: WebdriverIO
+`await browser.execute(collect)`, Selenium (JavaScript) `await driver.executeScript(collect)`, Cypress
+``cy.window().then((win) => win.eval(`(${collect})()`))``. In Cypress take the screenshot with
+`cy.screenshot({ capture: 'viewport' })`: its default is the full page, which does not match viewport boxes. Cypress puts
+the file under a folder named after the spec, so write the dump beside the path its `onAfterScreenshot` callback reports.
+Run on 2026-11-30 with Selenium 4.54.0, WebdriverIO 10.2.0 and Cypress 16.4.0 (JavaScript) on headless Chrome 158.
 
 The same script ships as the `playwright` converter's page script, and `@catscan/playwright` uses it
 too.

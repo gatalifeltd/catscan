@@ -72,7 +72,7 @@ const RUN_VERBS = /^(check|read|untranslated|video|truncated|overlap|formats|fit
 /** Which project commands a change names, and whether each of those invocations already takes its opt-out. */
 export function annotate(list, surfaces) {
   const invs = surfaces?.invocations || [];
-  // The subcommand, past any runner words (`pnpm dlx`, `npx -p @catscan/cli catscan`).
+  // The subcommand, past any runner words (`pnpm dlx`, `npx @catscan/cli`).
   const verb = (inv) => inv.argv.find((a, i) => i > 0 && RUN_VERBS.test(a)) ?? null;
   return list.map((c) => {
     const named = [...new Set(invs.map(verb).filter((v) => v && new RegExp(`\\b${v}\\b`).test(c.text)))];

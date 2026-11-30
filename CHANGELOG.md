@@ -2,11 +2,46 @@
 
 All notable changes to catscan, newest first. catscan was developed privately before its first public version; earlier versions are not listed.
 
+## [1.0.5] - 2026-11-30
+
+### Added
+- In Claude Code and Codex one install gives the agent the catscan MCP server and the skills. The `catscan` plugin now starts the server `npx -y @catscan/mcp@1.0.5` in Claude Code (the CLI and the desktop app's Code tab) and Codex, and the same folder is ready as a Cursor plugin (the Cursor Marketplace listing is pending). If you already have the plugin, updating it starts the server too; remove a `catscan` server you added by hand. Gemini CLI gets a catscan extension (`gemini extensions install https://github.com/gatalifeltd/catscan`) with the server and the screen-check text.
+- The README and the MCP recipe have an Add to Cursor link and VS Code and VS Code Insiders install links for the server, and a config block each for Cline, Roo Code, Goose, OpenCode and Continue.
+- The catscan-adopt skill finds the screenshots of Cypress, Selenium, WebdriverIO, Appium and Android UiDevice tests under their own names and wires them: how each one saves a screenshot and its element boxes, the page script for web tools, and which locales to run. `cy.screenshot` was listed as Playwright, Kotlin `device.takeScreenshot` as Detox, and the WebdriverIO and Selenium calls were not found.
+- The catscan-upgrade skill also moves the pin in `.vscode/mcp.json`, `.roo/mcp.json`, `opencode.json` and `.continue/mcpServers/catscan.yaml`.
+
+### Docs
+- The README's Installation section gives two ways to install. In the terminal, `npm install -g @catscan/cli`, and every `catscan ...` command in the docs runs as written. In a project and in CI, `npm install --save-dev @catscan/cli`, and commands run as `npx @catscan/cli ...`, which uses the project's copy. Keep the global version the same as the project's.
+- The first-run commands in the README, the CLI package README and the start page are written for the global install, and the CLI reference says to write `npx @catscan/cli` in place of `catscan` in a project.
+- The Playwright, MCP and upgrade pages and the hints the matchers write use the same `npx @catscan/cli ...`, which also works when you installed only `@catscan/playwright` or `@catscan/mcp`: npx fetches the CLI. The upgrade page says how to check the versions in such a project, where `doctor` would check the fetched copy.
+- No page tells you to run `npx catscan`: without catscan installed, npx looks that name up as an unrelated npm package. The docs check fails on it, on a bare `catscan <command>` in a CI example, and on another form on the Playwright and MCP pages. The package smoke test runs the first complete command of every doc page that has one in a code block, after a global install and after a project install of the CLI.
+- The README and the capture guide show how catscan finds a label the app cut although the accessibility tree returns its full string.
+- The CI page says which locales to run for which change, with no nightly schedule.
+- The MCP recipe says how to remove a `catscan` server added by hand, which runs beside the plugin's server or replaces it, how to check that the server works, and what to try when it does not connect. A server that needs `env` settings is set up by hand.
+- Every plugin, extension and MCP Registry description starts with the platform, saying that catscan runs on Apple silicon Macs only. On another host the server still starts, lists its tools and answers every call with `unsupported-platform`.
+- The getting-started guide, the `@catscan/mcp` npm page and the catscan-upgrade skill use the plugin's server; the upgrade skill no longer re-adds a server the plugin manages.
+- The capture guide has an Appium recipe for iOS and Android, run on a simulator and an emulator.
+- Corrected capture steps: Android switches the locale with `cmd locale set-app-locales`, Cypress screenshots use `capture: 'viewport'`, WebdriverIO, Selenium and Cypress have the call that collects element boxes, XCUITest in CI sets the capture folder through `xcodebuild`, and the start page lists XCUITest, UiAutomator, Espresso and Appium.
+
+### Changed
+- Vision gets 90 s per image or video frame, up from 60 s, before `vision-timeout`. `CATSCAN_VISION_TIMEOUT` still overrides it, and a CI job timeout should stay above 720 s (3 x the deadline plus 150 s).
+
+### Fixed
+- `untranslated` reports a raw key that Vision reads with a space before its dot (`home.title` read as `home .title`); before, such a screen passed without a catalog. Without a catalog key, the line must be nothing but the key and lose the space when the image is read again with language correction off, so text written with that space (`type .help`, `edit .env`) is not reported in all but rare cases. That second read happens only on a screen with such a line; when it fails, times out or does not decide that line, the image is an error (exit 4: `recognition-failed` or `vision-timeout`). It does not run on Tesseract reads.
+
+### Behavior changes
+- `output` raw-key-space-before-dot: `untranslated` reports a line that is a key with one space before its dot (`home .title`) as `raw-key`, so a run that passed can now fail, or end in an error (exit 4) when the line cannot be read again. Opt out: `--allow` with the line.
+- `output` vision-timeout-90: an image or video frame gets 90 s in Vision before `vision-timeout`, up from 60 s, so a stuck screen takes longer to fail. Opt out: `CATSCAN_VISION_TIMEOUT=60`.
+
 ## [1.0.4] - 2026-11-27
 
 ### Docs
 - Every npm package has a README on its npm page: what the package is, how to install it, a minimal working example, the requirements and links to the full docs. `@catscan/cli-darwin-arm64` says it is installed by the other packages and is not meant to be installed directly.
 - Each npm package's description says what the package does; those of `@catscan/cli`, `@catscan/mcp` and `@catscan/playwright` also say they run on Apple silicon Macs, locally or on macOS CI runners. The keywords add the repository topics that apply to each package, so the packages show up in npm search for UI, text and localization testing, screenshot testing, Playwright, MCP and coding agents.
+- The README's Installation section says which package to install for each case: the CLI for screenshots and CI, `@catscan/playwright` for Playwright tests, and the MCP server or the plugin for coding agents. It also says that `doctor` only checks the machine.
+- Web teams without Playwright (Cypress, Selenium, WebdriverIO) get a path: save screenshots with their tool, run the CLI on the folder, and for truncation and overlap run the page script through the tool's execute-script call and convert the result with `catscan boxes playwright`.
+- Every command in the docs, the package READMEs and the Playwright matcher hints uses `npx -p @catscan/cli catscan`. It uses the project's installed CLI, and it also works where only `@catscan/playwright` or `@catscan/mcp` is installed.
+- Smaller fixes: the first run no longer uses a Desktop glob; the Playwright example explains `readyText`; the MCP setup shows a concrete version; the Maestro recipe installs before its first command and clones the repository for its example; the agent-skills recipe no longer says the packages are unpublished.
 
 ## [1.0.3] - 2026-11-27
 

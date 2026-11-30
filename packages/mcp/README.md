@@ -10,18 +10,25 @@ Apple silicon Mac, macOS 15 or later, Node 22 or later: your own Mac or a macOS 
 
 ## Set up
 
-Pin the server to the version of your other catscan packages.
+One install gives the agent this server and the catscan skills: the `catscan` plugin in Claude Code
+(`claude plugin marketplace add gatalifeltd/catscan`, then `claude plugin install catscan@catscan`), Codex
+(`codex plugin marketplace add gatalifeltd/catscan`, then `codex plugin add catscan@catscan`) and, when the Cursor
+Marketplace lists it, Cursor. The Gemini CLI extension
+(`gemini extensions install https://github.com/gatalifeltd/catscan`) brings this server and the screen-check text, no
+skills. With the plugin or extension, remove any `catscan` server you added by hand.
+
+By hand, pin the server to the version of your other catscan packages.
 
 Claude Code:
 
 ```bash
-claude mcp add catscan -- npx -y @catscan/mcp@1.0.4
+claude mcp add catscan -- npx -y @catscan/mcp@1.0.5
 ```
 
 Cursor, `.cursor/mcp.json` in the project:
 
 ```json
-{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.4"] } } }
+{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.5"] } } }
 ```
 
 Codex, `~/.codex/config.toml`:
@@ -29,14 +36,14 @@ Codex, `~/.codex/config.toml`:
 ```toml
 [mcp_servers.catscan]
 command = "npx"
-args = ["-y", "@catscan/mcp@1.0.4"]
+args = ["-y", "@catscan/mcp@1.0.5"]
 ```
 
 Then ask: `Does screenshots/login.png show "Sign in"? Ask catscan, do not open the image.`
 
 ## Learn more
 
-- [MCP recipe](https://github.com/gatalifeltd/catscan/blob/main/docs/recipes/mcp.md): every tool and its options, and the instruction files that make an agent ask catscan first
+- [MCP recipe](https://github.com/gatalifeltd/catscan/blob/main/docs/recipes/mcp.md): every tool and its options, VS Code and other agents, and the instruction files that make an agent ask catscan first
 - [catscan on GitHub](https://github.com/gatalifeltd/catscan/blob/main/README.md)
 
 ## License

@@ -1,5 +1,7 @@
 # Large system text
 
+> Commands here assume the global install (`npm install -g @catscan/cli`). In a project or CI, write `npx @catscan/cli` in place of `catscan`.
+
 Users set large system text (iOS Dynamic Type, Android font scale, browser zoom), and layouts that fit at the default size break: labels cut with an ellipsis, text pushed past its container or off the screen, titles that wrap. catscan's checks find these on a screenshot already; this recipe captures the same screens at a large size, keeps the sizes apart with `--text-size`, and renders one report where each locale column splits into the sizes and the `large text` filter shows the cells that pass at `default` and fail at a larger size.
 
 ## Labels

@@ -57,6 +57,26 @@ test("catalog-free run: raw keys and placeholders without --base (D23)", () => {
   assert.deepEqual(r.json.map((e) => e.findings.map((f) => f.kind)), [["raw-key"], ["placeholder"]]);
 });
 
+// TODO-112: on macOS 27.2 Vision reads these two as `home .title` and drops the space with language correction off. Read
+// either way, a page whose only other text is `Play` must fail; text drawn with the space must not.
+// Value: protects=a raw key read with a space before its dot fails the screen; fails_when=the engine's second read or its rule is
+// removed; why_new=unit tests pass the second read in; seam=none; no_claim=other macOS versions (skipped: they may space the line, or read it twice, differently)
+test("a raw key Vision reads with a space before its dot fails without a catalog", { skip: !os.release().startsWith("27.") && "macOS 27's readings" }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "catscan-spaced-key-"));
+  const draw = (name, text, size, font) => ({
+    name, locale: "en", width: 120 + size * 14, height: 80 + size * 5,
+    lines: [{ text: "Play", x: 40, y: 20, size: size * 2, font }, { text, x: 40, y: 30 + size * 3, size, font }],
+  });
+  fs.writeFileSync(path.join(dir, "s.json"), JSON.stringify([
+    draw("k30.png", "home.title", 30, "Times-Roman"), draw("k64.png", "home.title", 64, "Times-Roman"), draw("text.png", "type .help", 30, "HelveticaNeue"),
+  ]));
+  execFileSync(path.join(ROOT, ".build/synth"), [path.join(dir, "s.json"), dir]);
+  const r = cli(["untranslated", ...["k30", "k64", "text"].map((n) => path.join(dir, `${n}.png`)), "--locale", "en", "--json"]);
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.code, 1, r.stderr);
+  assert.deepEqual(r.json.map((e) => e.findings.map((f) => [f.kind, f.line.replace(" ", "")])), [[["raw-key", "home.title"]], [["raw-key", "home.title"]], []]);
+});
+
 // TODO-036 D21: the fixture screens are de screens; under --locale en wrong-language rightly flags them, so this
 // test about the base-catalog warning opts out of it.
 const NO_WL = ["--kinds", "untranslated,raw-key,placeholder"];

@@ -7,6 +7,7 @@
 // Spec 08: it also packs @catscan/cli-darwin-arm64 around that build and runs the bins without CATSCAN_CORE_BINARY,
 // so the installed resolution path is the one exercised.
 // Needs core/.build/release/catscan-core (npm run build) or $CATSCAN_CORE_BINARY, and the npm registry for the deps.
+// Last it runs a sample of the docs' commands after a global and a project install (check-commands.mjs exampleCommands).
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -165,6 +166,65 @@ try {
     const r = await client.callTool({ name: "check_text", arguments: { path: "02-en-small.png", present: ["GAME OVER"] } }, undefined, { timeout: 120_000 });
     assert.equal(JSON.parse(r.content[0].text).verdict, "pass", `check_text reply: ${r.content[0].text.slice(0, 500)}`);
   } finally { await client.close().catch(() => {}); }
+
+  phase = "docs commands in a stranger's install";
+  // The docs' install story, run as a stranger would: `npm install -g` for the terminal (bare `catscan ...`), the
+  // project install for `npx @catscan/cli ...`. One command per doc file, the first
+  // one with no placeholder, from the parse docs-check uses; each runs as written in an empty folder, so it may fail
+  // on its missing input, but never as "command not found", an npm 404, a shell syntax error or a flag or command catscan does not know.
+  // npx runs offline on an empty cache, so it can only run the project's cli. Docs text is not a script: a line with shell syntax is not sampled,
+  // and HOME is a temp folder. serve is skipped, it waits for requests.
+  const { exampleCommands } = await import("./check-commands.mjs");
+  const runnable = (c) => !/[<>[$\\|;&`~]|\.\.\./.test(c.cmd) && !/ catscan serve|^catscan serve/.test(c.cmd);
+  const sample = (forms) => {
+    const seen = new Set();
+    return exampleCommands(ROOT).filter((c) => forms.includes(c.form) && runnable(c) && !seen.has(c.file) && seen.add(c.file));
+  };
+  const prefix = path.join(tmp, "global");
+  const names = ["@catscan/cli-darwin-arm64", "@catscan/core-js", "@catscan/cli"];
+  // npm ignores overrides in a global install (TODO-024 D9), so every third-party dependency goes in by its locked
+  // version next to the tarballs, and the installed tree is checked before any of it runs.
+  const deps = new Map();
+  const walk = (name) => {
+    const entry = resolved[`node_modules/${name}`];
+    if (!entry || deps.has(name)) return;
+    if (!name.startsWith("@catscan/")) deps.set(name, entry.version);
+    Object.keys(entry.dependencies || {}).forEach(walk);
+  };
+  walk("@catscan/cli");
+  npm(["install", "-g", "--prefix", prefix, "--no-audit", "--no-fund", "--ignore-scripts", "--prefer-offline",
+    ...packed.filter((p) => names.includes(p.name)).map((p) => path.join(tmp, p.filename)), ...[...deps].map(([n, v]) => `${n}@${v}`)], tmp);
+  const tree = JSON.parse(npm(["ls", "-g", "--prefix", prefix, "--all", "--json"], tmp));
+  const floating = [];
+  const visit = (node) => Object.entries(node.dependencies || {}).forEach(([n, d]) => {
+    if (!names.includes(n) && d.version && !locked.has(`${n}@${d.version}`)) floating.push(`${n}@${d.version}`);
+    visit(d);
+  });
+  visit(tree);
+  assert.deepEqual(floating, [], "every globally installed dependency is a version package-lock.json holds");
+  assert.ok(tree.dependencies?.["@catscan/cli"], "the cli is installed globally");
+  const empty = path.join(tmp, "stranger");
+  const inProject = path.join(app, "stranger");
+  const home = path.join(tmp, "home");
+  for (const d of [empty, inProject, home]) fs.mkdirSync(d);
+  const runAll = (cmds, cwd, PATH) => cmds.map((c) => {
+    const r = spawnSync("/bin/sh", ["-c", c.cmd], { cwd, env: { ...binEnv, PATH, HOME: home, npm_config_yes: "false", npm_config_offline: "true", npm_config_cache: path.join(home, "npm") }, encoding: "utf8", timeout: 60_000 });
+    const broken = r.status >= 126 || r.signal || r.error || /command not found|syntax error|unexpected EOF|E404|404 Not Found|npx canceled|npm error|could not determine executable/i.test(r.stderr)
+      || /Cannot find module|MODULE_NOT_FOUND|DeprecationWarning|^\s+at .+:\d+:\d+\)?$/m.test(r.stderr)
+      || /^catscan: (?:unknown-[a-z-]+|option-not-valid|option-not-available|command-not-available|experimental-command): /m.test(r.stderr);
+    return broken ? `${c.file}:${c.line}: \`${c.cmd}\` exit ${r.status}${r.error ? ` (${r.error.message})` : ""}: ${r.stderr.slice(0, 300)}` : null;
+  }).filter(Boolean);
+  const bare = sample(["bare"]);
+  const project = sample(["scoped"]);
+  assert.ok(bare.length >= 6 && project.length >= 2, `docs commands sampled: ${bare.length} bare, ${project.length} npx`);
+  const nodeDir = path.dirname(process.execPath);
+  const broken = [
+    ...runAll(bare, empty, [path.join(prefix, "bin"), nodeDir, "/usr/bin", "/bin"].join(path.delimiter)),
+    ...runAll(project, inProject, [nodeDir, "/usr/bin", "/bin"].join(path.delimiter)),
+  ];
+  assert.ok(!fs.existsSync(path.join(home, "npm/_npx")), "npx installed nothing");
+  assert.deepEqual(broken, [], `docs commands that do not run as written (${bare.length} bare, ${project.length} npx)`);
+  console.log(`pack-smoke: ${bare.length} bare docs commands (global install) and ${project.length} npx ones (project) ran as written`);
 
   console.log(`pack-smoke: ok on node ${process.version}, npm ${npm(["--version"], tmp).trim()} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
 } catch (e) {

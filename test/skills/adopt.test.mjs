@@ -92,6 +92,279 @@ test('find-points lists each candidate kind with file and line from the committe
   assert.deepEqual(out.counts, { 'canvas-text': 4, 'locale-folder': 3, 'pixel-text': 3, 'unchecked-shot': 10 });
 });
 
+// ---------- stacks the docs support (TODO-113) ----------
+
+// A [line, '<kind> <producer>', ...] array is that many expected candidates; a plain line is none.
+const STACKS = {
+  'e2e/wdio/home.spec.ts': [
+    "import { browser, $, expect } from '@wdio/globals'",
+    ["await browser.saveScreenshot('shots/home.png')", 'unchecked-shot webdriverio-screenshot'],
+    ["await $('#title').saveScreenshot('shots/title.png')", 'unchecked-shot webdriverio-screenshot'],
+    ["await this.driver.saveScreenshot(`shots/${locale}/home.png`)", 'locale-folder webdriverio-screenshot'],
+    ["await header.saveScreenshot('shots/header-de.png')", 'locale-folder webdriverio-screenshot'],
+    ["await (await $('h1')).saveScreenshot('shots/h1.png')", 'unchecked-shot webdriverio-screenshot'],
+    'await browser', ['  .saveScreenshot(path)', 'unchecked-shot webdriverio-screenshot'],
+    ["await browser.saveScreen('home')", 'unchecked-shot webdriverio-screenshot'],
+    ["await browser.saveElement(await $('h1'), 'h1')", 'unchecked-shot webdriverio-screenshot'],
+    ["await browser.saveFullPageScreen('full')", 'unchecked-shot webdriverio-screenshot'],
+    ["await browser.saveTabbablePage('tab')", 'unchecked-shot webdriverio-screenshot'],
+    ["await expect(await browser.checkScreen('home')).toEqual(0)", 'pixel-text webdriverio-visual'],
+    ["await browser.checkElement(await $('h1'), 'h1')", 'pixel-text webdriverio-visual'],
+    ["await browser.checkFullPageScreen('full')", 'pixel-text webdriverio-visual'],
+    ["await browser.checkTabbablePage('tab')", 'pixel-text webdriverio-visual'],
+    ['addContext(this, `data:image/png;base64,${await driver.takeScreenshot()}`)', 'unchecked-shot webdriverio-screenshot'],
+    'HomeScreen.takeScreenshot()', 'helper.takeScreenshot()',
+    ['const s = i++ / 2; await browser.saveScreenshot(`a/b.png`)', 'unchecked-shot webdriverio-screenshot'],
+    ['await driver.takeScreenshot(', 'unchecked-shot webdriverio-screenshot'], '  // no scroll', ')',
+    ["await expect(browser).toMatchScreenSnapshot('home')", 'pixel-text webdriverio-visual'],
+    ["await expect($('h1')).toMatchElementSnapshot('h1')", 'pixel-text webdriverio-visual'],
+    ["await expect(browser).toMatchFullPageSnapshot('full')", 'pixel-text webdriverio-visual'],
+    ["await expect(browser).toMatchTabbablePageSnapshot('tab')", 'pixel-text webdriverio-visual'],
+    ['const png = await driver.takeScreenshot()', 'unchecked-shot webdriverio-screenshot'],
+    "// await browser.saveScreenshot('old.png')",
+    "await browser.url('/') // then browser.saveScreenshot('old.png')",
+    '/*', "await browser.saveScreenshot('old.png')", '*/',
+    "/* await browser.saveScreenshot('doc.png') */",
+    ["const u = 'http://x'; await browser.saveScreenshot('url.png')", 'unchecked-shot webdriverio-screenshot'],
+    "await this.saveScreenshot('own-helper.png')",
+    'await app.saveScreenshot()',
+    ["const u = x.replace(/\\/\\//g, '/'); await browser.saveScreenshot('re.png')", 'unchecked-shot webdriverio-screenshot'],
+    ['const b64 = await client.takeScreenshot()', 'unchecked-shot webdriverio-screenshot'],
+  ],
+  // Appium through WebdriverIO, with no import in the spec (globals).
+  'e2e/appium/settings.js': [
+    ["await driver.saveScreenshot('shots/de/settings.png')", 'unchecked-shot webdriverio-screenshot'],
+    ['const b64 = await browser.takeScreenshot()', 'unchecked-shot webdriverio-screenshot'],
+    "const elem = await $('#x')", ["await elem.saveScreenshot('./x.png')", 'unchecked-shot webdriverio-screenshot'],
+    ["await (await $('#x')).saveScreenshot('./y.png')", 'unchecked-shot webdriverio-screenshot'],
+    ['await client.getDriver().saveScreenshot(p)', 'unchecked-shot webdriverio-screenshot'],
+  ],
+  'e2e/selenium/home.test.js': [
+    "import { Builder } from 'selenium-webdriver'",
+    ['const png = await driver.takeScreenshot()', 'unchecked-shot selenium-screenshot'],
+    ['const el = await header.takeScreenshot(true)', 'unchecked-shot selenium-screenshot'],
+    ['const el2 = await (await driver.findElement(By.css("h1"))).takeScreenshot()', 'unchecked-shot selenium-screenshot'],
+    ['const b = await browser.takeScreenshot()', 'unchecked-shot selenium-screenshot'],
+    'await this.takeScreenshot()',
+    ["await device.takeScreenshot('home')", 'unchecked-shot detox-takeScreenshot'],
+    'await myApp.takeScreenshot()',
+    'await super.takeScreenshot()',
+    'await driver.takeScreenshot(', '  name)',
+    ['await driver.takeScreenshot(', 'unchecked-shot selenium-screenshot'], ')',
+  ],
+  // No import at all: the receiver's name decides.
+  'e2e/plain.mjs': [
+    ['fs.writeFileSync(f, await driver.takeScreenshot(), "base64")', 'unchecked-shot selenium-screenshot'],
+    "await browser // the user's (note", ["  .saveScreenshot('c.png')", 'unchecked-shot webdriverio-screenshot'],
+    'app.takeScreenshot()', 'this.deviceDriver.takeScreenshot(name)', 'gallery.saveScreenshot("x.png")', 'takeScreenshot()', 'class A { takeScreenshot() {} }',
+    'store.saveElement(node)', 'form.checkElement(node)', 'editor.saveScreen()',
+  ],
+  'tests/test_home.py': [
+    'from selenium import webdriver',
+    ["driver.save_screenshot('shots/home.png')", 'unchecked-shot selenium-screenshot'],
+    ["self.driver.get_screenshot_as_file(f'shots/{locale}/home.png')", 'locale-folder selenium-screenshot'],
+    ['png = driver.get_screenshot_as_png()', 'unchecked-shot selenium-screenshot'],
+    ['b64 = driver.get_screenshot_as_base64()', 'unchecked-shot selenium-screenshot'],
+    ["driver.save_full_page_screenshot('full.png')", 'unchecked-shot selenium-screenshot'],
+    ["driver.find_element(By.ID, 'title').screenshot('title.png')", 'unchecked-shot selenium-screenshot'],
+    ["ele.screenshot('ele.png')", 'unchecked-shot selenium-screenshot'],
+    "# driver.save_screenshot('old.png')",
+    "x = 1  # driver.save_screenshot('old.png')",
+    'def shot(', '    driver', '):', '    """', "    driver.save_screenshot('doc.png')", '    """',
+    'def other(driver):', '    r"""Saves with driver.save_screenshot(path)."""',
+    "self.save_screenshot('helper.png')",
+    ["color = '#fff'; driver.save_screenshot('hash.png')", 'unchecked-shot selenium-screenshot'],
+  ],
+  // A string over several lines is no docstring, and no call is lost after it, whatever its quotes do.
+  'tests/test_sql.py': [
+    'from selenium import webdriver', 'SQL = """', 'select 1', '"""',
+    ["driver.save_screenshot('home.png')", 'unchecked-shot selenium-screenshot'],
+    'driver.execute_script("""', '  return 1', '""")',
+    ["driver.find_element(By.ID, 'a').screenshot('el.png')", 'unchecked-shot selenium-screenshot'],
+    'def t():', '    """says \\""" here"""', ["    driver.save_screenshot('d.png')", 'unchecked-shot selenium-screenshot'],
+    ["html = f'<img src=\"data:image/png;base64,{driver.get_screenshot_as_base64()}\">'", 'unchecked-shot selenium-screenshot'],
+    'PROMPT = """', 'Pick a screen (home or settings):', '"""', ["driver.save_screenshot('p.png')", 'unchecked-shot selenium-screenshot'],
+    'CODE = """', 'def main():', '"""', ["driver.save_screenshot('q.png')", 'unchecked-shot selenium-screenshot'],
+    'driver \\', ["    .save_screenshot('r.png')", 'unchecked-shot selenium-screenshot'],
+    'driver.find_element(By.ID, "a") \\', ["    .screenshot('s.png')", 'unchecked-shot selenium-screenshot'],
+    'def never_closed():', '    """', ["    driver.save_screenshot('e.png')", 'unchecked-shot selenium-screenshot'],
+  ],
+  'tests/test_appium.py': [
+    'from appium import webdriver',
+    ["wd.save_screenshot('shots/wd.png')", 'unchecked-shot selenium-screenshot'],
+  ],
+  // Each guard alone: a path= call, names that are never an element, an imported base class's driver.
+  'tests/test_guards.py': [
+    'from selenium import webdriver',
+    ["el.screenshot(path='p.png')", 'unchecked-shot playwright-screenshot'],
+    ["page.screenshot('p.png')", 'unchecked-shot playwright-screenshot'],
+    ["pyautogui.screenshot('p.png')", 'unchecked-shot playwright-screenshot'],
+    "game.save_screenshot('g.png')", "login_page.LoginPage.save_screenshot('l.png')",
+  ],
+  'tests/test_base.py': [["self.driver.save_screenshot('b.png')", 'unchecked-shot selenium-screenshot'], "self.driver.screenshot_helper('x')"],
+  'src/test/java/BaseUser.java': [['File f = driver.getScreenshotAs(kind);', 'unchecked-shot selenium-screenshot'], ['File g = any.getScreenshotAs(OutputType.FILE);', 'unchecked-shot selenium-screenshot']],
+  'src/test/java/Mobile.java': ['import io.appium.java_client.AppiumDriver;', ['File f = el.getScreenshotAs(kind);', 'unchecked-shot selenium-screenshot']],
+  'dotnet/BaseUser.cs': [['var s = driver.GetScreenshot();', 'unchecked-shot selenium-screenshot'], 'var t = element.GetScreenshot();'],
+  'dotnet/Mobile.cs': ['using OpenQA.Appium;', ['var s = el.GetScreenshot();', 'unchecked-shot selenium-screenshot'], 'app.GetScreenshot();'],
+  'lib/base_user.rb': [["@driver.save_screenshot('b.png')", 'unchecked-shot selenium-screenshot']],
+  'lib/mobile.rb': ["require 'appium_lib'", ["el.save_screenshot('b.png')", 'unchecked-shot selenium-screenshot'], "app.save_screenshot('a.png')"],
+  'features/support/shot.rb': [["save_screenshot('bare.png')", 'unchecked-shot selenium-screenshot']],
+  'e2e/mobile.test.mjs': ["import { remote } from 'appium'", ['const el = await header.takeScreenshot()', 'unchecked-shot selenium-screenshot']],
+  'e2e/closed.mjs': [['/* a */ await browser.saveScreenshot("a.png")', 'unchecked-shot webdriverio-screenshot'],
+    '/* b', ['*/ await browser.saveScreenshot("b.png"); await browser.saveScreenshot("c.png")', 'unchecked-shot webdriverio-screenshot'],
+    ["await $('h1').saveScreenshot('a.png')", 'unchecked-shot webdriverio-screenshot'],
+    ["await $$('h1')[0].saveScreenshot('b.png')", 'unchecked-shot webdriverio-screenshot'],
+    ['/https?:\\/\\//.test(u) && await browser.saveScreenshot(p)', 'unchecked-shot webdriverio-screenshot']],
+  'e2e/nowait.mjs': [["$('h1').saveScreenshot('a.png')", 'unchecked-shot webdriverio-screenshot'], ["$$('h1')[0].saveScreenshot('b.png')", 'unchecked-shot webdriverio-screenshot']],
+  'e2e/wrapped.mjs': [["(await $('h1')).saveScreenshot('c.png')", 'unchecked-shot webdriverio-screenshot']],
+  'tools/paint.py': ["canvas.save_screenshot('a.png')", 'def save_screenshot(path):', '    return path'],
+  // Playwright keeps its label, also in a file that imports both.
+  'tests/test_both.py': [
+    'from selenium import webdriver', 'from playwright.sync_api import sync_playwright',
+    ["page.screenshot(path='shots/menu.png')", 'unchecked-shot playwright-screenshot'],
+    ["locator.screenshot(path='x.png')", 'unchecked-shot playwright-screenshot'],
+    ['locator.screenshot()', 'unchecked-shot playwright-screenshot'],
+  ],
+  'src/test/java/HomeTest.java': [
+    'import org.openqa.selenium.TakesScreenshot;',
+    ['File f = ((TakesScreenshot) driver).getScreenshotAs(OutputType.FILE);', 'unchecked-shot selenium-screenshot'],
+    ['File e = element.getScreenshotAs(OutputType.FILE);', 'unchecked-shot selenium-screenshot'],
+    'File m = ((TakesScreenshot) driver)', ['    .getScreenshotAs(OutputType.FILE);', 'unchecked-shot selenium-screenshot'],
+    '// File o = driver.getScreenshotAs(OutputType.FILE);',
+    'public File getScreenshotAs(String name) { return null; }',
+    'File g = this.getScreenshotAs("x");', 'File h = page.getScreenshotAs("x");',
+  ],
+  'src/test/kotlin/HomeTest.kt': [
+    ['val f = (driver as TakesScreenshot).getScreenshotAs<File>(OutputType.FILE)', 'unchecked-shot selenium-screenshot'],
+    ['val g = element.getScreenshotAs(OutputType.FILE)', 'unchecked-shot selenium-screenshot'],
+  ],
+  'src/main/java/Doc.java': ['doc.getScreenshotAs("pdf");'],
+  'dotnet/HomeTest.cs': [
+    'using OpenQA.Selenium;',
+    ['var s = ((ITakesScreenshot)driver).GetScreenshot();', 'unchecked-shot selenium-screenshot'],
+    ['var t = driver.TakeScreenshot();', 'unchecked-shot selenium-screenshot'],
+    ['var e = element.GetScreenshot();', 'unchecked-shot selenium-screenshot'],
+    '// driver.GetScreenshot();',
+    'public Screenshot GetScreenshot() => null;',
+    'base.TakeScreenshot();',
+  ],
+  // Literals that look like an opening comment or triple quote hide nothing after them.
+  'dotnet/Verbatim.cs': [
+    'using OpenQA.Selenium;', 'string q = @"""";', 'string p = @"C:\\";', 'By.XPath(@"//div[@id=""" + id + @"""]");',
+    ['driver.GetScreenshot();', 'unchecked-shot selenium-screenshot'],
+    ['var s = $"{((ITakesScreenshot)driver).GetScreenshot().AsBase64EncodedString}";', 'unchecked-shot selenium-screenshot'],
+    'var raw = """', ['driver.GetScreenshot();', 'unchecked-shot selenium-screenshot'],
+  ],
+  'app/src/androidTest/java/RawTest.kt': ['import androidx.test.uiautomator.UiDevice',
+    ['Regex(""""id":"(\\d+)"""").find("""x"""); device.takeScreenshot(File("x.png"))', 'unchecked-shot android-uidevice']],
+  'spec/quotes_spec.rb': ["require 'capybara'", 'match(/"""/)', ["page.save_screenshot('a.png')", 'unchecked-shot selenium-screenshot'],
+    ['embed("data:image/png;base64,#{driver.screenshot_as(:base64)}")', 'unchecked-shot selenium-screenshot']],
+  'e2e/templates.mjs': [
+    'const ignore = `', '/*.png', '`', ["await browser.saveScreenshot('i.png')", 'unchecked-shot webdriverio-screenshot'], '/** doc */',
+    'const a = `one \\` two', 'three`', 'const g = `src/**/*.ts`',
+    ["await browser.saveScreenshot('a.png')", 'unchecked-shot webdriverio-screenshot'],
+    'const n = `x ${tls ? `https://${host}` : ""}', '  y`', 'browser.mock(`${api}/*`)',
+    ["await browser.saveScreenshot('b.png')", 'unchecked-shot webdriverio-screenshot'],
+    "// await browser.saveScreenshot('old.png')", '/** @see browser', ' * browser.saveScreenshot(x)', ' */',
+    '/* never closed',
+    ["await browser.saveScreenshot('c.png')", 'unchecked-shot webdriverio-screenshot'],
+  ],
+  'cypress/component/Card.cy.tsx': ['<p>Accepts image/* only</p>', ["cy.screenshot('one')", 'unchecked-shot cypress-screenshot'],
+    'const x = <p>Don\'t</p>', ["cy.get('a').screenshot('two')", 'unchecked-shot cypress-screenshot']],
+  'e2e/slow.mjs': [`const w = "${' '.repeat(150000)}"; x${' '.repeat(150000)}y`, `${')'.repeat(200000)};`, [`x(${',/[a'.repeat(60000)})`], [`${"\\'".repeat(100000)}; browser.saveScreenshot('s.png')`, 'unchecked-shot webdriverio-screenshot']],
+  'Game/Shot.cs': ['var s = camera.GetScreenshot();', 'recorder.TakeScreenshot();'],
+  'spec/heredoc_spec.rb': ["require 'capybara'", 'html = <<~H', ['  #{driver.screenshot_as(:base64)}', 'unchecked-shot selenium-screenshot'], 'H',
+    ['attach(page.save_screenshot)', 'unchecked-shot selenium-screenshot'], ['page.save_screenshot.tap { |p| puts p }', 'unchecked-shot selenium-screenshot'], ["failed and save_screenshot('n.png')", 'unchecked-shot selenium-screenshot'],
+    "# page.save_screenshot('old.png')", "visit '/' # page.save_screenshot"],
+  'tests/test_pytest_selenium.py': ['def test_x(selenium):', ["    selenium.save_screenshot('a.png')", 'unchecked-shot selenium-screenshot'],
+    ["    self.selenium.save_screenshot('b.png')", 'unchecked-shot selenium-screenshot']],
+  'tests/test_brace_comment.py': ['from selenium import webdriver', '#{"shot": driver.get_screenshot_as_base64()}', 'shots = []  #{shot: driver.get_screenshot_as_base64()}'],
+  'e2e/fixture-name.js': [['selenium.takeScreenshot()', 'unchecked-shot selenium-screenshot']],
+  'e2e/cast.ts': [['await (driver as any).takeScreenshot()', 'unchecked-shot selenium-screenshot'],
+    ["await (browser as any).saveScreenshot('a.png')", 'unchecked-shot webdriverio-screenshot'],
+    // One candidate for a line, however many calls and rules.
+    ["await browser.saveScreenshot('a.png'); await browser.saveElement(e, 'x'); await browser.takeScreenshot()", 'unchecked-shot webdriverio-screenshot'],
+    // A regex's quote hides no call; a comment at the end of a line still does.
+    ["await step(/don't/, 'a // b'); await browser.saveScreenshot('c.png')", 'unchecked-shot webdriverio-screenshot'],
+    'await step(); // browser.saveScreenshot(x)', "// don't: browser.saveScreenshot(x)"],
+  'cypress/e2e/regex.cy.js': [["cy.contains(/don't/).type('a // b').screenshot('a1')", 'unchecked-shot cypress-screenshot']],
+  'spec/home_spec.rb': [
+    "require 'selenium-webdriver'",
+    ["driver.save_screenshot('./image.png')", 'unchecked-shot selenium-screenshot'],
+    ["ele.save_screenshot './image.jpg'", 'unchecked-shot selenium-screenshot'],
+    ["page.save_screenshot('p.png')", 'unchecked-shot selenium-screenshot'],
+    ["save_screenshot('bare.png')", 'unchecked-shot selenium-screenshot'],
+    ['png = driver.screenshot_as(:png)', 'unchecked-shot selenium-screenshot'],
+    "# driver.save_screenshot('old.png')",
+    '=begin', "driver.save_screenshot('old.png')", '=end',
+    'def save_screenshot(path)', 'send(:save_screenshot)',
+    'it "can save_screenshot now" do',
+    ["page&.save_screenshot('q.png')", 'unchecked-shot selenium-screenshot'],
+  ],
+  'lib/painter.rb': ["canvas.save_screenshot('a.png')", "save_screenshot('a.png')"],
+  'cypress/e2e/home.cy.ts': [
+    ["cy.screenshot('home', { capture: 'viewport' })", 'unchecked-shot cypress-screenshot'],
+    ["cy.get('.post').first().screenshot()", 'unchecked-shot cypress-screenshot'],
+    "cy.get('.post')", "  .contains('a (b)')", ['  .screenshot(`${lang}/post`)', 'locale-folder cypress-screenshot'],
+    ["cy.wrap($el).screenshot('el-fr.png')", 'locale-folder cypress-screenshot'],
+    ["cy.get('a').within(() => { cy.screenshot('in') })", 'unchecked-shot cypress-screenshot'],
+    "// cy.screenshot('old')",
+    "cy.get('.card')", "  .wait(500) // wait for the user's (card", ["  .screenshot('c1')", 'unchecked-shot cypress-screenshot'],
+    "it('c', () => {", "  // cy.screenshot('two')", "  /* cy.get('a').screenshot('three') */", '})',
+    ["cy.get<HTMLElement>('#x').screenshot('generic')", 'unchecked-shot cypress-screenshot'],
+    ["cy.get<Map<string, Foo>>('#x').screenshot('generic2')", 'unchecked-shot cypress-screenshot'],
+    "cy.contains(/it's \\(/)", ["  .screenshot('c2')", 'unchecked-shot cypress-screenshot'],
+    "Cypress.Screenshot.defaults({ capture: 'viewport' })",
+  ],
+  // A bundled line with a long data string stays fast.
+  'e2e/bundle.js': [[`const d = "${'A'.repeat(300000)}"; await browser.saveScreenshot("b.png")`, 'unchecked-shot webdriverio-screenshot'],
+    [`${'x=function(a){return a+1};'.repeat(4000)}${'cy.screenshot();driver.takeScreenshot();'.repeat(800)}`, 'unchecked-shot cypress-screenshot', 'unchecked-shot selenium-screenshot'],
+    [`${'a'.repeat(300000)}.saveScreenshot("b.png"); browser.saveScreenshot("b.png")`, 'unchecked-shot webdriverio-screenshot']],
+  'web/graph.js': ['const cy = cytoscape({});', 'cy.center();', 'const png = cy.png();'],
+  'e2e/pw.spec.ts': [
+    "import { test } from '@playwright/test';",
+    "const cy = page.locator('#cy');", ['await cy.screenshot();', 'unchecked-shot playwright-screenshot'],
+    ["await page.locator('#a').screenshot({ path: 'a.png' });", 'unchecked-shot playwright-screenshot'],
+    ["await testInfo.attach('x', { body: await page.screenshot() });", 'unchecked-shot report-attachment'],
+    ["// await page.screenshot({ path: 'old.png' });", 'unchecked-shot playwright-screenshot'],
+  ],
+  'e2e/detox.test.js': [
+    ["await device.takeScreenshot('home');", 'unchecked-shot detox-takeScreenshot'],
+  ],
+  'app/src/androidTest/java/ShotTest.kt': [
+    'import androidx.test.uiautomator.UiDevice',
+    ['device.takeScreenshot(File(dir, "$screen.png"))', 'unchecked-shot android-uidevice'],
+    ['uiDevice.takeScreenshot(file, 1.0f, 90)', 'unchecked-shot android-uidevice'],
+    'UiDevice.getInstance(instrumentation)', ['    .takeScreenshot(file)', 'unchecked-shot android-uidevice'],
+    ['device?.takeScreenshot(', 'unchecked-shot android-uidevice'], '    file)',
+    'val bitmap = device.takeScreenshot()',
+    '// device.takeScreenshot(file)',
+    'rule.app.takeScreenshot(file)',
+    ['getUiDevice().takeScreenshot(file)', 'unchecked-shot android-uidevice'],
+    'uiAutomation.takeScreenshot()',
+  ],
+  'app/src/androidTest/java/BaseTest.java': [
+    ['mDevice.takeScreenshot(new File(dir, "a.png"));', 'unchecked-shot android-uidevice'],
+    'fakeDevice.takeScreenshot(new File(dir, "a.png"));',
+  ],
+  'shared/src/androidInstrumentedTest/kotlin/A.kt': [['device.takeScreenshot(File("a.png"))', 'unchecked-shot android-uidevice']],
+  'app/src/androidTestDebug/java/B.kt': [['device.takeScreenshot(File("b.png"))', 'unchecked-shot android-uidevice']],
+  'e2e/fixture.spec.ts': ["import { test } from './fixtures';", "const cy = page.locator('#cy');", ['await cy.screenshot();', 'unchecked-shot playwright-screenshot']],
+  'app/src/main/java/Recorder.kt': ['device.takeScreenshot(file)', 'fun takeScreenshot(f: File) {}'],
+  'node_modules/lib/a.js': ["browser.saveScreenshot('x.png'); driver.takeScreenshot(); cy.screenshot()"],
+  'vendor/b.py': ["driver.save_screenshot('x.png')"],
+  'Pods/c.kt': ['device.takeScreenshot(file)'],
+};
+test('find-points: the whole output on every stack the docs support, with the calls that are not the tools\' (TODO-113)', () => {
+  const marked = Object.entries(STACKS).flatMap(([f, l]) => l.flatMap((x, i) => (Array.isArray(x) ? x.slice(1).map((c) => `${c} ${f}:${i + 1}`) : [])));
+  const repo = repoWith(Object.fromEntries(Object.entries(STACKS).map(([f, l]) => [f, `${l.map((x) => (Array.isArray(x) ? x[0] : x)).join('\n')}\n`])));
+  // The bundled lines make a quadratic scan take minutes.
+  const r = node('find-points.mjs', [repo, '--all'], { timeout: 30000 });
+  assert.equal(r.signal, null);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(flat(JSON.parse(r.stdout)), marked.sort());
+});
+
 test('find-points ignores uncommitted edits and reports the tree dirty', () => {
   const repo = repoWith(POINTS);
   const before = JSON.parse(node('find-points.mjs', [repo, '--all']).stdout);
@@ -1425,5 +1698,80 @@ test('find-points: a locale token in a shot name, a data-URL PNG writer, and --p
     const r = node('find-points.mjs', [repo, '--path', bad]);
     assert.equal(r.status, 2, bad);
     assert.match(r.stderr, /--path/);
+  }
+});
+
+// ---------- the skill covers what the docs support (TODO-113 D5) ----------
+
+const doc = (f) => readFileSync(fileURLToPath(new URL(`../../${f}`, import.meta.url)), 'utf8');
+const ref = (f) => readFileSync(join(scripts, `../references/${f}`), 'utf8');
+// Each stack row of the start page and each section of the capture guide: the producers find-points lists it under and
+// the reference heading with its steps, or why the skill needs none.
+const DOC_STACKS = {
+  'Playwright web tests, including canvas and WebGL text': { producers: ['playwright-screenshot', 'canvas-fillText'], at: 'surfaces.md#Playwright matcher' },
+  'Cypress, Selenium, WebdriverIO or other web tests': { producers: ['cypress-screenshot', 'selenium-screenshot', 'webdriverio-screenshot', 'webdriverio-visual'], at: 'stacks.md#Web tools' },
+  'CI on GitHub Actions, GitLab, CircleCI, Bitrise, Codemagic, Azure Pipelines or your own Mac': { producers: [], at: 'surfaces.md#CI step' },
+  'XCUITest, UiAutomator, Espresso or Appium tests': { producers: ['xcuitest-screenshot', 'android-uidevice', 'webdriverio-screenshot', 'selenium-screenshot'], at: 'stacks.md#Appium' },
+  'Maestro flows on iOS and Android': { producers: ['maestro-takeScreenshot'], at: 'surfaces.md#Maestro recipe' },
+  'A coding agent that reads your screenshots': { producers: ['agent-reads-image'], at: 'surfaces.md#MCP and instruction file' },
+  'No translations yet, but cut-off labels worry you': { none: 'a check input (checks.md, pseudo-build), no capture stack' },
+  'Screens that break at large system text (Dynamic Type, Android font scale, browser zoom)': { none: 'an axis (checks.md, Axes), no capture stack' },
+  'Android screenshots checked for text under the camera cutout or rounded corners': { none: 'a check input (checks.md, device), no capture stack' },
+  'Languages catscan reads with Tesseract (Greek, Hebrew, Bulgarian and more)': { none: 'setup point 00 (tesseract.md), no capture stack' },
+};
+const GUIDE_SECTIONS = {
+  'A cut label the accessibility tree calls complete': { none: 'what the checks find, no capture steps of its own' },
+  'Where files go': { none: 'the folder layout, in the first lines of stacks.md' },
+  'XCUITest (iOS apps)': { producers: ['xcuitest-screenshot'], at: 'stacks.md#XCUITest' },
+  'Android (UiAutomator or Espresso)': { producers: ['android-uidevice'], at: 'stacks.md#Android UiDevice' },
+  'Appium (iOS and Android)': { producers: ['webdriverio-screenshot', 'selenium-screenshot'], at: 'stacks.md#Appium' },
+  Maestro: { producers: ['maestro-takeScreenshot'], at: 'surfaces.md#Maestro recipe' },
+  'Playwright (web)': { producers: ['playwright-screenshot', 'cypress-screenshot', 'selenium-screenshot', 'webdriverio-screenshot'], at: 'stacks.md#Web tools' },
+  'Games whose UI the accessibility tree cannot see': { none: 'boxes the engine writes (checks.md, boxes), no producer call to find' },
+  'Convert the dumps': { none: 'the conversion lines, in each section of stacks.md' },
+};
+const stackRows = (text) => text.split('| Your stack | Recipe |\n| --- | --- |\n')[1].split('\n\n')[0].split('\n').map((l) => l.split(' | ')[0].replace(/^\| /, ''));
+const sections = (text) => text.replace(/^(```+|~~~+).*\n[\s\S]*?^\1$/gm, '').match(/^## .+$/gm).map((l) => l.slice(3));
+const drift = (map, keys, read = { points: readFileSync(join(scripts, 'find-points.mjs'), 'utf8'), ref }) => [
+  ...keys.filter((k) => !(k in map)).map((k) => `new in the docs, no entry: ${k}`),
+  ...Object.keys(map).filter((k) => !keys.includes(k)).map((k) => `gone from the docs: ${k}`),
+  ...Object.entries(map).flatMap(([k, e]) => ('none' in e ? (e.none ? [] : [`${k}: a reason is needed`]) : [
+    ...e.producers.filter((p) => !read.points.includes(`'${p}'`)).map((p) => `${k}: find-points has no producer ${p}`),
+    ...(read.ref(e.at.split('#')[0]).includes(`\n## ${e.at.split('#')[1]}\n`) ? [] : [`${k}: no heading ${e.at}`]),
+    ...(e.at.startsWith('stacks.md') ? e.producers.filter((p) => !/^playwright/.test(p) && !read.ref('stacks.md').includes(`\`${p}\``)).map((p) => `${k}: stacks.md does not name ${p}`) : []),
+  ])),
+];
+
+test('every stack of the start page and section of the capture guide has a producer and steps in the skill, or a reason (TODO-113 D5)', () => {
+  const rows = stackRows(doc('docs/start-here.md'));
+  const heads = sections(doc('docs/truncation-capture.md'));
+  assert.deepEqual(drift(DOC_STACKS, rows), []);
+  assert.deepEqual(drift(GUIDE_SECTIONS, heads), []);
+  // It fails on a new row, a removed one, an unknown producer, a missing heading, a missing reason.
+  assert.deepEqual(drift(DOC_STACKS, [...rows, 'Nightwatch tests']), ['new in the docs, no entry: Nightwatch tests']);
+  assert.deepEqual(drift(GUIDE_SECTIONS, heads.slice(1)), [`gone from the docs: ${heads[0]}`]);
+  assert.deepEqual(drift({ a: { producers: ['x-shot'], at: 'surfaces.md#CI step' }, b: { producers: [], at: 'stacks.md#Nope' }, c: { none: '' } }, ['a', 'b', 'c']),
+    ['a: find-points has no producer x-shot', 'b: no heading stacks.md#Nope', 'c: a reason is needed']);
+});
+
+test('stacks.md carries the capture facts and the page script is core-js\'s (TODO-113 T2)', () => {
+  const s = ref('stacks.md').replace(/\s+/g, ' ');
+  const guide = doc('docs/truncation-capture.md');
+  for (const fact of ["driver.execute('mobile: source', { format: 'description' })", "replace(/<(\\/?)(?!hierarchy\\b|\\?)[\\w.$]+/g, '<$1node')"]) {
+    assert.ok(s.includes(fact) && guide.includes(fact), fact);
+  }
+  for (const fact of ['Never run `adb shell uiautomator dump` while the session is open', "capture: 'viewport'", 'driver.executeScript(collect)', 'browser.execute(collect)',
+    'win.eval(`(${collect})()`)', 'boxes uiautomator "$f" --image', 'dump-no-text', '--use-angle=metal', 'were not run', 'One locale\'s strings', 'A release candidate']) assert.ok(s.includes(fact), fact);
+  // Each block that writes into shots/ makes the folder first.
+  const blocks = ref('stacks.md').match(/```js\n[\s\S]*?```/g).filter((b) => b.includes("'shots/"));
+  assert.equal(blocks.length, 4);
+  for (const b of blocks) assert.match(b, /import \{ mkdirSync, writeFileSync \}|\{ mkdirSync, writeFileSync \} = require/);
+  for (const b of blocks) assert.ok(b.indexOf("mkdirSync('shots/de'") > 0, b);
+  for (const row of doc('docs/recipes/ci.md').split('| What changed | Locales to capture |\n| --- | --- |\n')[1].split('\n\n')[0].split('\n')) assert.ok(s.includes(row.split(' | ')[0]), row);
+  const { collect } = createRequire(import.meta.url)(join(scripts, 'collect.cjs'));
+  const core = createRequire(import.meta.url)('../../packages/core-js/src/boxes/playwright-page.js');
+  assert.equal(String(collect), String(core.collect));
+  for (const [f, text] of [['SKILL.md', 'references/stacks.md'], ['references/points.md', 'capture and boxes from stacks.md'], ['references/surfaces.md', '`stacks.md`'], ['references/checks.md', '`stacks.md`']]) {
+    assert.ok(readFileSync(join(scripts, '..', f), 'utf8').includes(text), f);
   }
 });

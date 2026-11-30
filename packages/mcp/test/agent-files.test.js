@@ -15,7 +15,7 @@ const { createServer } = require("../src/server");
 const REPO = path.join(__dirname, "../../..");
 // The spec 00 surface table lives in the lab; the published repo gets no specs, so those tests run in the lab only.
 const LAB_ONLY = fs.existsSync(path.join(REPO, "scripts/public-paths.txt")) ? {} : { skip: "lab-only: needs the conventions spec" };
-const FILES = ["plugins/catscan/skills/screen-check/SKILL.md", "examples/agents/cursor/catscan.mdc", "examples/agents/AGENTS.md.snippet"];
+const FILES = ["plugins/catscan/skills/screen-check/SKILL.md", "examples/agents/cursor/catscan.mdc", "examples/agents/AGENTS.md.snippet", "GEMINI.md"];
 // Backticked snake_case names that are reply fields, not tools.
 const FIELDS = new Set(["screen_text"]);
 

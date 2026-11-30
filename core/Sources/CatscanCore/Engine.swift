@@ -54,7 +54,7 @@ public final class Engine {
     /// on, or to time out a tile without racing the clock (TODO-047).
     var waitForVision: (DispatchSemaphore, DispatchTime) -> DispatchTimeoutResult = { $0.wait(timeout: $1) }
 
-    public static let defaultVisionTimeout: TimeInterval = 60
+    public static let defaultVisionTimeout: TimeInterval = 90
 
     /// `CATSCAN_VISION_TIMEOUT` in seconds; anything but a positive finite number keeps the default.
     public static func visionTimeout(_ env: [String: String]) -> TimeInterval {
@@ -264,6 +264,28 @@ public final class Engine {
             }
         }
 
+        // TODO-112: a rare line only, so a screen without one costs no second read. A read that fails, or leaves
+        // that line undecided, has not checked it: an error, never a pass (and a `vision-timeout` makes the client replace the core).
+        if job.command == "untranslated" {
+            let spaced = Untranslated.spacedLines(job.untranslated ?? UntranslatedJob(baseLocale: "en"), lines, locale: locale)
+            if !spaced.isEmpty {
+                do {
+                    let second = try recognize(img, languages: [language, "en-US"], locale: locale, correction: false, deadline: deadline)
+                    if let l = Untranslated.unread(spaced, lines, by: second) {
+                        throw Diagnostic(
+                            "recognition-failed", "Vision's second read, without language correction, does not decide whether the line \"\(l.text)\" is a raw key.",
+                            hint: "rerun; if the line is no key, allow it (CLI: --allow)")
+                    }
+                    uncorrected = second
+                } catch {
+                    env.verdict = "error"
+                    env.error = error as? Diagnostic ?? Diagnostic("recognition-failed", "Vision failed: \(error.localizedDescription)")
+                    finish(&env)
+                    return env
+                }
+            }
+        }
+
         evaluate(job, lines: lines, uncorrected: uncorrected, locale: locale, guardScripts: resolved.inTable, image: img, env: &env)
         finish(&env)
         return env
@@ -436,7 +458,8 @@ public final class Engine {
         } else if job.command == "untranslated" {
             let (f, w) = Untranslated.evaluate(
                 job.untranslated ?? UntranslatedJob(baseLocale: "en"), lines: lines, locale: locale, guardScripts: guardScripts,
-                aspect: env.image.map { $0.height > 0 ? Double($0.width) / Double($0.height) : 1 } ?? 1)
+                aspect: env.image.map { $0.height > 0 ? Double($0.width) / Double($0.height) : 1 } ?? 1,
+                uncorrected: uncorrected ?? [])
             env.findings = f
             env.warnings += w
             // TODO-036 T2: wrong-language after the spec 17 rules; a line they reported is never reported again (D5).

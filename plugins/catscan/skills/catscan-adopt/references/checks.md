@@ -33,7 +33,7 @@ into one `--rules` list: the union of both.
 | `catalog` | every catalog file of the locale, one `--catalog` each (each `kind: catalog` entry of find-points `locales[].sources`: name and place lists too, not only the UI file); when the run warns `catalog-duplicate-key`, run each catalog that shares a key in its own run; or a TypeScript or JavaScript catalog's template from `code_catalog_templates`; a `{locale}` template needs `--locale`, spelled as in that template's `locales` |
 | `base-catalog` | the base-locale catalog of the same set |
 | `languages` | the locales find-points lists, comma-separated |
-| `boxes` | element sidecars in catscan's format (an `elements` array): `catscan boxes` over an XCUITest, uiautomator, Maestro or Playwright dump the suite writes or can write next to each shot, or the Playwright matchers' `.boxes.json`; a project file under another key (`zones`, `regions`) is not one: convert it in the wrapper with the field mapping written out, or leave out the reasons that need boxes and say why. An `overlap --boxes` run takes only shots that have a sidecar: a shot without one exits 4 (`overlap-no-boxes`), so split a mixed folder |
+| `boxes` | element sidecars in catscan's format (an `elements` array): `catscan boxes` over an XCUITest, uiautomator, Maestro or Playwright dump the suite writes or can write next to each shot (`stacks.md` has the dump step of Cypress, Selenium, WebdriverIO, Appium, UiDevice and XCUITest), or the Playwright matchers' `.boxes.json`; a project file under another key (`zones`, `regions`) is not one: convert it in the wrapper with the field mapping written out, or leave out the reasons that need boxes and say why. An `overlap --boxes` run takes only shots that have a sidecar: a shot without one exits 4 (`overlap-no-boxes`), so split a mixed folder |
 | `base-screens` | the base locale's shots of the same screens in the same run, mapped by `--layout` |
 | `device` | phone screenshots: iOS matches a profile by pixel size; any screen no profile matches (Android, a cropped or scaled shot) needs `--device-profile <id>` (`fit --list-devices`), and landscape shots `--orientation landscape-left` or `landscape-right` |
 | `storefront` | the store region of the build (fastlane, StoreKit config, a test flag) |
@@ -55,7 +55,7 @@ names them, then groups that need a new input. A `video` point uses `video` for 
 Surfaces: the CLI reaches every group. The Playwright matchers reach `check`, `truncated`, `overlap` and
 `untranslated` only; a Playwright or canvas point that needs `fit`, `contrast` or `formats` gets a CLI step on the
 folder the matchers save when the installed `@catscan/playwright` has `saveDir`, else on the screenshots its spec
-saves (`surfaces.md`).
+saves (`surfaces.md`). Cypress, Selenium, WebdriverIO, Appium and UiDevice points have no matchers: every group is a CLI step.
 
 Axes: propose a device axis (`{device}/` in `--layout`, `--expect-devices`) or a text-size axis (`{text_size}/`, `--expect-text-sizes`,
 the catscan large-text recipe) only when the project already captures it or the capture change is one line; `--expect-screens <file>` (one screen id per line) when it names its screens.

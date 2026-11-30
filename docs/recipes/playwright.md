@@ -25,7 +25,7 @@ npm installs the catscan binary with it.
 
 ## 2. See it work
 
-The example is a canvas mini-game page in English and German, plus a `pseudo` project on its `en-XA` pseudo locale ([pseudo recipe](./pseudo.md)). From a clone of the catscan repository (`npm ci`, then `swift build -c release --package-path core`):
+The example is a canvas mini-game page in English and German, plus a `pseudo` project on its `en-XA` pseudo locale ([pseudo recipe](./pseudo.md)). From a clone of the catscan repository (`npm ci`, `npx playwright install chromium`, then `swift build -c release --package-path core`, which needs Xcode):
 
 ```bash
 cd examples/playwright && npx playwright test
@@ -45,7 +45,7 @@ On macOS the example's Chromium projects pass `--use-angle=metal` (`launchOption
 
 The `de-large` project renders the German page at 200% browser zoom (half the CSS viewport at twice the device scale
 factor) and saves the screen under `shots/large/`, beside `de`'s under `shots/default/`, so one
-`catscan truncated shots --layout '{text_size}/{screen}.{locale}'` and one report cover both sizes; at 200% the 900 px
+`npx @catscan/cli truncated shots --layout '{text_size}/{screen}.{locale}'` and one report cover both sizes; at 200% the 900 px
 canvas is cut at the 640 px viewport edge. Labels, the iOS and Android recipes and the release report:
 [`large-text.md`](./large-text.md).
 
@@ -219,15 +219,15 @@ Then run each check as its own CI step that runs even when an earlier step faile
 others:
 
 ```bash
-npx -p @catscan/cli catscan formats test-results/catscan --results catscan-formats.json
+npx @catscan/cli formats test-results/catscan --results catscan-formats.json
 ```
 
 ```bash
-npx -p @catscan/cli catscan fit test-results/catscan --boxes test-results/catscan --reasons wrapped --results catscan-fit.json
+npx @catscan/cli fit test-results/catscan --boxes test-results/catscan --reasons wrapped --results catscan-fit.json
 ```
 
 ```bash
-npx -p @catscan/cli catscan contrast test-results/catscan --boxes test-results/catscan --experimental --results catscan-contrast.json
+npx @catscan/cli contrast test-results/catscan --boxes test-results/catscan --experimental --results catscan-contrast.json
 ```
 
 - `formats` runs its default rules (number, date, mixed currency); add `--storefront <region>` or `--prices <file>`
@@ -277,7 +277,7 @@ timeout. Check the text against `catscan-lines.txt`, or raise `timeout`.
 `catscan needs-reader`: catscan reads this locale (`el`, `he`, `hr` and the other Tesseract locales) with Tesseract,
 which is not installed or lacks the language data. The Fix names the command for this Mac, usually
 `brew install tesseract tesseract-lang`; rerun the tests afterwards, no restart needed. `onUnsupported: "skip"` does
-not skip it. `npx -p @catscan/cli catscan doctor --expect-locales el` checks the setup.
+not skip it. `npx @catscan/cli doctor --expect-locales el` checks the setup.
 
 ### unsupported
 
@@ -289,7 +289,8 @@ not skip it. `npx -p @catscan/cli catscan doctor --expect-locales el` checks the
 `CatscanUnsupportedPlatformError` (`unsupported-platform`, `unsupported-os`, `unsupported-node`, `binary-not-found`,
 `binary-version-mismatch`): not macOS 15+ on Apple silicon with Node 22+, or the catscan binary is missing. Run the
 tests on an Apple silicon Mac; for a missing or mismatched binary, reinstall (`npm install -D @catscan/playwright`, or a
-clean `npm ci`) and run `npx -p @catscan/cli catscan doctor`. On mixed CI use step 7.
+clean `npm ci`) and rerun the tests. `npx @catscan/cli doctor` checks this project's binary only when `@catscan/cli` is
+installed in the project. On mixed CI use step 7.
 
 ### timeout
 
@@ -304,7 +305,7 @@ for that assertion, or `fallback: "none"` for fast local runs.
 ### core-timeout
 
 `catscan core-timeout`: catscan-core stopped answering several times in a row. Rerun the job; if it repeats, run
-`npx -p @catscan/cli catscan doctor`.
+`npx @catscan/cli doctor` (it checks this project's binary only when `@catscan/cli` is installed here).
 
 ### missing-catalog
 
@@ -369,7 +370,8 @@ package ([Upgrade](upgrade.md)).
 
 ### binary-failed
 
-catscan-core could not start or exited. Run `npx -p @catscan/cli catscan doctor` and rebuild if it says so.
+catscan-core could not start or exited. Reinstall `@catscan/playwright`, or run
+`npx @catscan/cli doctor` when `@catscan/cli` is installed in the project.
 
 ### other-errors
 

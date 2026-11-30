@@ -16,7 +16,7 @@ note("start");
 process.on("SIGTERM", () => { note("SIGTERM"); process.exit(143); });
 process.stderr.write("IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver\nother core line\n");
 process.stdout.write(JSON.stringify({
-  id: null, type: "ready", catscan: "9.9.9", protocol: PROTOCOL, vision_timeout_s: 60, engine: "vision-accurate-rev3",
+  id: null, type: "ready", catscan: "9.9.9", protocol: PROTOCOL, vision_timeout_s: 90, engine: "vision-accurate-rev3",
   host: { chip: "Apple M5", arch: "arm64", host_class: "physical", macos: "27.2 (26B123)", vision_revision: 3 },
 }) + "\n");
 let hung = false;

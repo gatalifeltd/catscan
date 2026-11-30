@@ -204,12 +204,15 @@ test('scanInvocations: every CLI command, options first, exact words only; role 
     'catscan check shots --present "Save && exit | now" | tee log',
     '      - run: "catscan check a && catscan doctor"',
     '    "ui": "catscan check a; catscan truncated b",',
+    'npx @catscan/cli check shots',
+    'npx -p @catscan/cli catscan overlap shots',
   ].join('\n');
   assert.deepEqual(scanInvocations(text).map((i) => [i.line, i.command, i.role]), [
     [1, 'pseudo', 'other'], [2, 'languages', 'other'], [3, 'boxes', 'other'], [4, 'doctor', 'other'],
     [7, 'check', 'verdict'], [8, 'truncated', 'verdict'], [9, 'pseudo', 'other'], [9, 'check', 'verdict'],
     [10, 'check', 'verdict'], [10, 'truncated', 'verdict'], [10, 'doctor', 'other'], [11, 'check', 'verdict'],
     [12, 'check', 'verdict'], [12, 'doctor', 'other'], [13, 'check', 'verdict'], [13, 'truncated', 'verdict'],
+    [14, 'check', 'verdict'], [15, 'overlap', 'verdict'],
   ]);
   assert.deepEqual(scanInvocations('catscan check shots --present "Save && exit | now" | tee log')[0].argv.slice(-2), ['--present', 'Save && exit | now']);
   assert.equal(scanInvocations('catscan check a --present x\\;y').length, 1);
@@ -255,6 +258,26 @@ test('find-surfaces: old lockfiles, workspace membership, field lines, overrides
   assert.deepEqual(r.invocations.filter((i) => i.file.endsWith('a.yml')).map((i) => i.argv.find((a) => /^[a-z]+$/.test(a) && a !== 'npx' && a !== 'pnpm' && a !== 'dlx' && a !== 'bunx')), ['check', 'read', 'doctor']);
   assert.deepEqual(r.surfaces.filter((x) => x.surface === 'S5').map((x) => x.file), ['docs/rules/testing.md']);
 });
+
+// The shapes docs/recipes/mcp.md gives each agent: args list, command array (OpenCode), YAML flow list (Continue).
+// Value: protects=a documented project MCP file moves with the upgrade; fails_when=a path leaves MCP_FILES or its pin is not
+// read; why_new=only .mcp.json was covered; seam=none; no_claim=that each agent loads the file
+const AGENT_MCP = {
+  '.vscode/mcp.json': (c) => ({ servers: { catscan: { type: 'stdio', command: 'npx', args: ['-y', c] } } }),
+  '.roo/mcp.json': (c) => ({ mcpServers: { catscan: { command: 'npx', args: ['-y', c], timeout: 300 } } }),
+  'opencode.json': (c) => ({ $schema: 'https://opencode.ai/config.json', mcp: { servers: { catscan: { type: 'local', command: ['npx', '-y', c] } } } }),
+  '.continue/mcpServers/catscan.yaml': (c) => `name: catscan\nversion: 0.0.1\nschema: v1\nmcpServers:\n  - name: catscan\n    command: npx\n    args: ["-y", "${c}"]\n`,
+};
+for (const [file, shape] of Object.entries(AGENT_MCP)) {
+  test(`S3: a pinned server in ${file} gives an edit at its line; another server in it gives none`, () => {
+    const text = (c) => { const v = shape(c); return typeof v === 'string' ? v : JSON.stringify(v); };
+    const r = findSurfaces(repo({ [file]: text(`@catscan/mcp@${OLD}`) }), { to: NEW, home: temp('home-') });
+    const line = text(`@catscan/mcp@${OLD}`).split('\n').findIndex((l) => l.includes('@catscan/mcp@')) + 1;
+    assert.deepEqual(r.edits, [{ surface: 'S3', file, line, from: `@catscan/mcp@${OLD}`, to: `@catscan/mcp@${NEW}` }]);
+    const other = findSurfaces(repo({ [file]: text('@other/mcp@1.2.3').replaceAll('catscan', 'other') }), { to: NEW, home: temp('home-') });
+    assert.deepEqual([other.edits, other.surfaces.filter((x) => x.surface === 'S3'), other.references], [[], [], []]);
+  });
+}
 
 test('plan: workspace globs decide membership; an edited override reinstalls its folder', () => {
   const s = [

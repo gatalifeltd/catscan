@@ -4,11 +4,14 @@
 // Docs currency check (AGENTS.md -> Gate). No dependencies; runs on any OS.
 //   node scripts/docs-check.mjs                          the lab: em dashes, links, docs index, TODOS, versions,
 //                                                        behavior changes
-//   node scripts/docs-check.mjs --public [--root DIR]    the product repo or a land export: em dashes and links only,
-//                                                        since the index, TODOS and specs never land (spec 25 D20)
+//   node scripts/docs-check.mjs --public [--root DIR]    the product repo or a land export: em dashes, links and
+//                                                        copyable commands only, since the index, TODOS and specs
+//                                                        never land (spec 25 D20)
+// Both modes run check-commands.mjs: no `npx catscan`, and npx @catscan/cli in CI and on Playwright/MCP pages.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
+import { commandProblems } from './check-commands.mjs';
 import { behaviorProblems, versionProblems } from './release-lib.mjs';
 
 const args = process.argv.slice(2);
@@ -41,6 +44,8 @@ for (const file of tracked) {
     if (!existsSync(join(root, path))) errors.push(`${file}: broken link ${target}`);
   }
 }
+
+errors.push(...commandProblems(root));
 
 if (PUBLIC) finish();
 const index = read('docs/INDEX.md');

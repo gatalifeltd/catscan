@@ -1,5 +1,7 @@
 # Write a device profile
 
+> Commands here assume the global install (`npm install -g @catscan/cli`). In a project or CI, write `npx @catscan/cli` in place of `catscan`.
+
 `catscan fit` checks text and icon buttons against a device's hidden zones: the camera cutout, the rounded corners and the home indicator or gesture handle. catscan ships profiles for the iPhone and iPad simulators of the current Xcode and the Pixel phones of the Android emulator (`catscan fit --list-devices`). For any other device, write a profile file with the steps below and pass it to `--device-profile`:
 
 ```bash

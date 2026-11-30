@@ -6,7 +6,7 @@ A project holds catscan in several places, and an upgrade moves them together:
 | --- | --- |
 | npm packages | `@catscan/cli`, `@catscan/core-js`, `@catscan/cli-darwin-arm64`, `@catscan/mcp`, `@catscan/playwright` in every `package.json` and lockfile |
 | CI pins | `npx -y @catscan/cli@X.Y.Z` in workflow files and the scripts they call |
-| MCP config | `@catscan/mcp@X.Y.Z` in `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json`, and the user's `~/.claude.json` or `~/.codex/config.toml` |
+| MCP config | `@catscan/mcp@X.Y.Z` in `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.roo/mcp.json`, `opencode.json`, `.continue/mcpServers/catscan.yaml`, and the user's `~/.claude.json` or `~/.codex/config.toml` |
 | Agent skills | the catscan plugin your coding agent installed |
 | Rule blocks | the testing-rules and GPU-rule blocks `agent-rules.mjs` wrote into `AGENTS.md`, `CLAUDE.md`, `docs/testing.md` |
 | Baselines | files your CI job passes to `--baseline` |
@@ -61,19 +61,27 @@ The same text is in `CHANGELOG.md` under each release's `### Behavior changes`.
    `pnpm add --save-exact`, `yarn add --exact`, `bun add --exact` for those managers).
 2. **CI pins.** Replace each `@catscan/cli@<old>` and `@catscan/mcp@<old>` in workflow files and the scripts they
    call. A pin held in a variable moves where the variable is set.
-3. **MCP config.** Replace the pin in the project's MCP files. In your own `~/.claude.json`:
+3. **MCP config.** A server the `catscan` plugin or Gemini extension starts moves with step 4; do not add it again
+   by hand, and remove a hand-added `catscan` server beside it, unless you keep it for its `env`: then move its pin and keep the `env`. Replace the pin in the project's MCP files. In your own `~/.claude.json`:
    `claude mcp remove -s user catscan`, then `claude mcp add -s user catscan -- npx -y @catscan/mcp@1.1.0` (`-s local`
    from the project folder for a server added to one project only); in
-   `~/.codex/config.toml`, the `args` of `[mcp_servers.catscan]`. Restart the agent.
+   `~/.codex/config.toml`, the `args` of `[mcp_servers.catscan]`. The `catscan-upgrade` skill moves the project files
+   listed above and reads no other user file: change the pin by hand in `~/.cursor/mcp.json` and in the user settings of VS Code, Goose, OpenCode, Cline,
+   Roo Code and Gemini CLI. Restart the agent.
 4. **Agent skills.** Claude Code: `claude plugin marketplace update catscan`, then
-   `claude plugin update catscan@catscan`, then `/reload-plugins`. Codex or a copied folder: copy the new
+   `claude plugin update catscan@catscan`, then `/reload-plugins`. Codex with the plugin:
+   `codex plugin marketplace upgrade catscan`, then restart Codex. Cursor without the
+   plugin: change the pin in `.cursor/mcp.json` or `~/.cursor/mcp.json` and copy the new rule file; with it, update the
+   plugin in Cursor's settings. Restart Cursor. Gemini CLI: `gemini extensions update catscan`. A copied folder: copy the new
    `plugins/catscan/skills/` folders over the installed ones.
 5. **Rule blocks.** Rerun the updated skill's installer, for example
    `node <skills>/test-speedup/scripts/agent-rules.mjs --root .`; a second run changes nothing.
-6. **Check.** On a Mac, `npx -p @catscan/cli catscan doctor` must pass `binary` and `version`. Anywhere else doctor fails `platform`
-   and has no binary to check, so skip it there. Everywhere, a search for `@catscan/` must show no old version left.
+6. **Check.** On a Mac, `npx @catscan/cli doctor` must pass `binary` and `version`. Anywhere else doctor fails `platform`
+   and has no binary to check, so skip it there. Doctor checks the copy it runs from: in a project without
+   `@catscan/cli`, npx fetches its own, so run `npm ls @catscan/core-js @catscan/cli-darwin-arm64` there instead, and
+   each must show only the new version. Everywhere, a search for `@catscan/` must show no old version left.
 7. **Baselines.** Run the CI command on your current screenshots. If cells now need review because the reader
-   changed, look at them, then approve the run again with `catscan results baseline`.
+   changed, look at them, then approve the run again with `npx @catscan/cli results baseline`.
 
 ## Why a partial bump fails
 

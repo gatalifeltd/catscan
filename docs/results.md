@@ -1,5 +1,7 @@
 # The results file
 
+> Commands here assume the global install (`npm install -g @catscan/cli`). In a project or CI, write `npx @catscan/cli` in place of `catscan`.
+
 `--results <file>` writes a whole run to one versioned JSON file: what was expected, what was checked, on which build and machine, and every result. CI shards merge into one file with `catscan results merge`; other tools read the file instead of parsing console output. It is written to local disk only; catscan makes no network calls. The schema is [`core/schema/results.schema.json`](../core/schema/results.schema.json).
 
 ```
@@ -240,7 +242,7 @@ The file:
 {
   "known_schema": 1,
   "key_algo": 1,
-  "catscan": "1.0.4",
+  "catscan": "1.0.5",
   "axes": [],
   "reader": { "engine": "vision-accurate-rev3", "vision_revision": 3, "macos": "15" },
   "scope": { "truncated": { "flags": ["--reasons ellipsis,overflow"], "allow": null } },

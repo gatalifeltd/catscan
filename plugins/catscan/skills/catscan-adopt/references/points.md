@@ -77,7 +77,7 @@ whole folder through shared wiring, but a dropped producer gets its own line, ne
 N. <kind> - <one-line name>
    Where:   <files:lines of the producer and of the test command>
    Shots:   <where the PNGs land, per locale if any; gitignored or committed>
-   Surface: <from surfaces.md>
+   Surface: <from surfaces.md; capture and boxes from stacks.md when it lists the producer>
    Checks:  <each default command group from checks.json with its kinds and the inputs it uses>
    Opt-in:  <each experimental group: command, opt_in, every kind it turns on, precision and flags; or "none">
    Why:     <what defect it would catch that nothing catches today>
@@ -91,6 +91,9 @@ N. <kind> - <one-line name>
   check any other generated folder by its header or size).
 - `page.screenshot` used for an image comparison the project already asserts on: that is `pixel-text`
   at most, not `unchecked-shot`.
+- The same for `webdriverio-visual`, and for a `cy.screenshot`, `saveScreenshot` or `getScreenshotAs` that feeds a compare.
+- A call that returns the image and writes no file (`takeScreenshot()`, `get_screenshot_as_base64()`), or one that only
+  attaches it to the report: a dropped line of its own. Cypress's own failure screenshots are debug artifacts.
 - Store-shot pipelines that take marketing frames with overlays: the app text inside them counts only
   where the frames come from the app build; burned-in captions per locale ship too and are a point of
   their own (kind d), checked on the framed output.

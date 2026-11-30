@@ -25,7 +25,7 @@ npm run bench:check  # README and docs/BENCHMARKS.md match the committed results
 The checks CI runs on every change:
 
 ```sh
-node scripts/docs-check.mjs --public                    # em dashes and links in docs
+node scripts/docs-check.mjs --public                    # em dashes, links and copyable commands in docs
 node scripts/check-workflows.mjs --product .github/workflows
 node scripts/check-headers.mjs                          # SPDX header on every source file
 node scripts/check-licenses.mjs                         # shipped dependency licenses

@@ -98,7 +98,7 @@ test("serve: ready line first, every request answered in order, malformed lines 
   assert.equal(await exited, 0);
 
   const ready = JSON.parse(lines[0]);
-  assert.deepEqual(ready, { catscan: ready.catscan, id: null, protocol: PROTOCOL, type: "ready", vision_timeout_s: 60, engine: "vision-accurate-rev3", host: ready.host });
+  assert.deepEqual(ready, { catscan: ready.catscan, id: null, protocol: PROTOCOL, type: "ready", vision_timeout_s: 90, engine: "vision-accurate-rev3", host: ready.host });
   assert.deepEqual(Object.keys(ready.host).sort(), ["arch", "chip", "host_class", "macos", "vision_revision"]);
   const responses = lines.slice(1).map((l) => JSON.parse(l));
   assert.equal(responses.length, plan.length);
@@ -151,8 +151,8 @@ test("serve: the client gets results by path and by base64", async () => {
   assert.deepEqual(a.checks, b.checks);
 });
 
-test("serve: CATSCAN_VISION_TIMEOUT sets the ready line's deadline; an invalid value says so and keeps 60 (TODO-032)", async () => {
-  for (const [v, want, warned] of [["2.5", 2.5, false], ["abc", 60, true], ["0", 60, true]]) {
+test("serve: CATSCAN_VISION_TIMEOUT sets the ready line's deadline; an invalid value says so and keeps 90 (TODO-032)", async () => {
+  for (const [v, want, warned] of [["2.5", 2.5, false], ["abc", 90, true], ["0", 90, true]]) {
     const err = [];
     const prev = process.env.CATSCAN_VISION_TIMEOUT;
     process.env.CATSCAN_VISION_TIMEOUT = v;
@@ -161,6 +161,6 @@ test("serve: CATSCAN_VISION_TIMEOUT sets the ready line's deadline; an invalid v
     const ready = await s.ready;
     await s.close();
     assert.equal(ready.vision_timeout_s, want, v);
-    assert.equal(err.join("").includes(`CATSCAN_VISION_TIMEOUT=${v} is not a positive number of seconds; using 60`), warned, v);
+    assert.equal(err.join("").includes(`CATSCAN_VISION_TIMEOUT=${v} is not a positive number of seconds; using 90`), warned, v);
   }
 });

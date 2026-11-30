@@ -16,7 +16,7 @@ Only after the user's yes to the plan.
    regenerated, so none still resolves the old version.
 2. **S2.** Apply each other S2 `edits[]` row (CI files, the scripts they call, `package.json` scripts): replace
    `from` with `to` on the line that holds `from`, at or near `line`.
-3. **S3, project files.** Apply the `edits[]` rows on `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json`.
+3. **S3, project files.** Apply the `edits[]` rows on `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.roo/mcp.json`, `opencode.json`, `.continue/mcpServers/catscan.yaml`.
 4. **S5.** Rerun the installers named in `references/surfaces.md` (S5) for each block found.
 
 S3 user files and S4 are never edited: their commands go into the report.

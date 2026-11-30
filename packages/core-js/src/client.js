@@ -151,7 +151,7 @@ class Server {
     }
   }
 
-  stallMs() { return this.stallOverride ?? (this.info?.vision_timeout_s ?? 60) * 1000 + STALL_SLACK_MS; }
+  stallMs() { return this.stallOverride ?? (this.info?.vision_timeout_s ?? 90) * 1000 + STALL_SLACK_MS; }
 
   /** The watchdog for the oldest pending request; video has none (D3). */
   arm() {

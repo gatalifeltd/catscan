@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import Ajv from "ajv";
-import { ROOT, PACKAGES, PUBLIC_REPO, SERVER_JSON, PLUGIN_JSON, MARKETPLACE_JSON, BEHAVIOR_FILE, JSON_CARRIERS, TEXT_CARRIERS, carrierFiles, planBump, parseBehaviorChanges, buildBehaviorChanges, behaviorProblems, publicBehaviorChanges, versionProblems, metadataProblems, minos, mainProblem, notarized, packProblems, selfTestProblem, publicCiProblems, PUBLIC_SLUG } from "../release-lib.mjs";
+import { ROOT, PACKAGES, PUBLIC_REPO, SERVER_JSON, PLUGIN_JSON, MARKETPLACE_JSON, CURSOR_PLUGIN_JSON, GEMINI_EXTENSION_JSON, BEHAVIOR_FILE, JSON_CARRIERS, TEXT_CARRIERS, carrierFiles, planBump, parseBehaviorChanges, buildBehaviorChanges, behaviorProblems, publicBehaviorChanges, versionProblems, metadataProblems, minos, mainProblem, notarized, packProblems, selfTestProblem, publicCiProblems, PUBLIC_SLUG } from "../release-lib.mjs";
 
 function fakeRepo(edit = () => {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "catscan-release-"));
@@ -36,6 +36,8 @@ function fakeRepo(edit = () => {}) {
     packages: [{ registryType: "npm", identifier: "@catscan/mcp", version: "1.2.3", transport: { type: "stdio" } }],
   };
   files[PLUGIN_JSON] = { name: "catscan", version: "1.2.3" };
+  files[CURSOR_PLUGIN_JSON] = { name: "catscan", version: "1.2.3" };
+  files[GEMINI_EXTENSION_JSON] = { name: "catscan", version: "1.2.3" };
   files[MARKETPLACE_JSON] = { name: "catscan", plugins: [{ name: "catscan", source: "./plugins/catscan" }] };
   edit(files);
   for (const [f, j] of Object.entries(files)) {
@@ -487,6 +489,29 @@ labTest("bump: every real carrier moves to the new version, versions agrees, and
   assert.equal(log.split("## [9.9.9] - 2030-01-02").length, 2);
   assert.ok(log.indexOf("## [9.9.9]") < log.indexOf(`## [${CURRENT}]`));
   assert.deepEqual(planBump(root, "9.9.9"), { writes: {}, problems: [] });
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+// Value: protects=TODO-110 D3, the base64 Cursor link is checked by its decoded pin; fails_when=versions compares the
+// raw base64, or a link that does not decode passes or makes bump throw; why_new=new codec carrier; seam=none;
+// no_claim=Cursor's parser
+labTest("versions and bump: a stale or malformed Cursor install link is a named problem; bump re-encodes it (TODO-110)", () => {
+  const root = carrierRepo();
+  const link = (v) => `https://cursor.com/install-mcp?name=catscan&config=${Buffer.from(JSON.stringify({ command: "npx", args: ["-y", `@catscan/mcp@${v}`] })).toString("base64")}`;
+  const readme = readIn(root, "README.md");
+  const cur = readme.match(/https:\/\/cursor\.com\/install-mcp\?name=catscan&config=[A-Za-z0-9+/=%]+/)[0];
+  fs.writeFileSync(path.join(root, "README.md"), readme.replace(cur, link("0.0.1")));
+  assert.deepEqual(versionProblems(root), [`README.md Cursor link pins @catscan/mcp@0.0.1, not ${CURRENT}`]);
+  fs.writeFileSync(path.join(root, "README.md"), readme.replace(cur, link(CURRENT).replaceAll("=", "%3D").replace("name%3D", "name=").replace("config%3D", "config=")));
+  assert.deepEqual(versionProblems(root), [], "an escaped = decodes");
+  fs.writeFileSync(path.join(root, "README.md"), readme.replace(cur, "https://cursor.com/install-mcp?name=catscan&config=bm90LWpzb24="));
+  assert.deepEqual(versionProblems(root), ["README.md Cursor link pins @catscan/mcp@: cannot decode bm90LWpzb24="]);
+  // bump on the same link is the same named problem, not a JSON.parse stack from re-encoding it.
+  assert.ok(planBump(root, "9.9.9", { date: "2030-01-02" }).problems.includes("README.md Cursor link pins @catscan/mcp@: cannot decode bm90LWpzb24="));
+  fs.writeFileSync(path.join(root, "README.md"), readme);
+  const { writes, problems } = planBump(root, "9.9.9", { date: "2030-01-02" });
+  assert.deepEqual(problems, []);
+  assert.ok(writes["README.md"].includes(link("9.9.9")));
   fs.rmSync(root, { recursive: true, force: true });
 });
 

@@ -126,7 +126,7 @@ Exit 2 on a usage error, when neither file exists, or when `CLAUDE.md` imports a
 `npm run skills:check` lints the plugin (marketplace and plugin manifests, frontmatter, size
 caps, reference set, em dash, agent-specific variables, exec bits, every `measure.sh` copy
 byte-identical, the one `catscan-adopt` feedback form line), checks the agent instruction
-files (`screen-check`, the Cursor rule and the `AGENTS.md` snippet: under 60 lines, `.mdc`
+files (`screen-check`, the Cursor rule, the `AGENTS.md` snippet and `GEMINI.md`: under 60 lines, `.mdc`
 frontmatter, one shared core block; see [`mcp.md`](mcp.md#instruction-files)) and runs the `measure.sh`, `gpu-guard.mjs`, `assertion-budget.cjs` and `agent-rules.mjs` tests (the
 real-runner assertion-budget test is in `test:unit`, after `npm ci`), the `catscan-adopt` script tests
 (`test/skills/adopt.test.mjs`; the fixture test `test/adopt/fixture.test.js` is in `test:playwright`)

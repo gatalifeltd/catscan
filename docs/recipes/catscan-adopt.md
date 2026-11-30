@@ -11,6 +11,13 @@ screenshots, rerun, see it fail; restore, see it pass.
 
 It needs catscan on an Apple silicon Mac (macOS 15 or newer, Node 22 or newer).
 
+## Stacks
+
+The skill's `references/stacks.md` holds the steps for Cypress, Selenium, WebdriverIO, Appium, Android UiDevice and
+XCUITest: how to save the screenshot and its element dump, how to convert it and which locales to run. For web tools it
+brings the page script that lists the elements (`scripts/collect.cjs`), which a diff copies into your test folder.
+Playwright and Maestro have their own sections in `references/surfaces.md`.
+
 ## Checks it proposes
 
 The skill asks the catscan it found which checks exist (`list-checks.mjs` reads catscan's finding registry), so
@@ -151,8 +158,9 @@ node find-points.mjs <repo> [--rev REV] [--path DIR] [--all] [--catscan '<comman
 ```
 
 Lists candidate lines from the committed tree at `REV` (default `HEAD`) with `git grep`, so uncommitted
-edits change nothing (HTML, script, YAML, shell, Swift, Kotlin, Java, Python, Ruby and Dart files): screenshot calls (Playwright, Maestro, Detox, `simctl`, `adb screencap`, XCUITest,
-fastlane), pixel snapshots, tests that hash rendered images against a golden, canvas and engine text objects,
+edits change nothing (HTML, script, YAML, shell, Swift, Kotlin, Java, C#, Python, Ruby and Dart files): screenshot calls (Playwright, Cypress, Selenium,
+WebdriverIO and Appium, Android UiDevice, Maestro, Detox, `simctl`, `adb screencap`, XCUITest,
+fastlane), pixel snapshots, WebdriverIO's visual checks, tests that hash rendered images against a golden, canvas and engine text objects,
 scripts that write a canvas data URL to a PNG, video writers (`ffmpeg`, `adb screenrecord`, `simctl io recordVideo`,
 Playwright video, Maestro `startRecording`), store art and image paths built from a locale variable,
 agent files that say to open screenshots, and committed per-locale screenshot folders (a locale folder at any depth
@@ -164,6 +172,11 @@ and file counts, up to 3 examples; all with `--all`; a `video` group always list
 hold several recordings, and adds `run_by`, up to 3 test lines per producer
 file that name it). A Playwright screenshot only attached to the test report, with no file path, gets producer
 `report-attachment` in a group of its own that also lists every line, since no file is saved for a CLI step to read.
+The Cypress, Selenium, WebdriverIO and UiDevice calls count on the tool's own object (`cy`, `browser`, `driver`, a
+`UiDevice`) or on an element in a file that imports the tool, never in a comment; a method of the same name on an app
+object does not. Selenium and the Appium clients for Python, Java, C# and Ruby share their calls, so they share
+`selenium-screenshot`, and WebdriverIO in a browser and through Appium share `webdriverio-screenshot`: the agent reads
+the project's config to tell a browser from a device.
 The agent opens the files before it calls a group a point. Exit 0, or 2 on a usage error.
 
 With `--catscan` (the `command` array `find-catscan.mjs` printed, as JSON) it also lists the locales your

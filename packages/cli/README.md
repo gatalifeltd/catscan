@@ -8,24 +8,33 @@ Apple silicon Mac, macOS 15 or later, Node 22 or later: your own Mac or a macOS 
 
 ## Install
 
+In the terminal (the commands below assume this):
+
+```bash
+npm install -g @catscan/cli
+catscan doctor
+```
+
+In a project and in CI, run it with `npx @catscan/cli ...`, which uses the project's copy; keep the global version the same as the project's:
+
 ```bash
 npm install --save-dev @catscan/cli
-npx -p @catscan/cli catscan doctor
+npx @catscan/cli doctor
 ```
 
 ## First run
 
-Take a screenshot with Cmd+Shift+4. Type `npx -p @catscan/cli catscan read `, drag the screenshot into the terminal (it pastes the quoted path) and press Return. Then check a word it printed:
+Take a screenshot with Cmd+Shift+4. Type `catscan read `, drag the screenshot into the terminal (it pastes the quoted path) and press Return. Then check a word it printed:
 
 ```bash
-npx -p @catscan/cli catscan check <dragged path> --present "<a word you saw>"
+catscan check <dragged path> --present "<a word you saw>"
 ```
 
 `PASS` and exit 0 mean catscan read it. Then point it at a folder of per-locale screenshots:
 
 ```bash
-npx -p @catscan/cli catscan untranslated shots/de --locale de --base locales/en.json --catalog locales/de.json
-npx -p @catscan/cli catscan truncated shots/de --locale de --boxes shots/de --report catscan-report.html
+catscan untranslated shots/de --locale de --base locales/en.json --catalog locales/de.json
+catscan truncated shots/de --locale de --boxes shots/de --report catscan-report.html
 ```
 
 Exit 1 means a check failed or a finding gates the build, so the same commands work as a CI step.

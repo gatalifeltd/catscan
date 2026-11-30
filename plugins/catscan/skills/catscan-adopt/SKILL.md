@@ -74,7 +74,7 @@ lands or where the text is drawn.
 
 ## Phase 3: plan
 
-For each confirmed point, pick the surface from `references/surfaces.md` and write:
+For each confirmed point, pick the surface from `references/surfaces.md` (capture, boxes and locales per stack, by producer: `references/stacks.md`) and write:
 
 ```text
 <plan>/commit            the head from find-points

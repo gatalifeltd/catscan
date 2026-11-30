@@ -308,6 +308,69 @@ final class DeadlineTests: XCTestCase {
         XCTAssertEqual(failed.warnings.map(\.code), ["stacked-unchecked"])
     }
 
+    func testUntranslatedSecondReadFailureIsAnError() throws {
+        // Value: protects=TODO-112 D5 (a second read that hangs, fails or shows nothing at the line errors the image, a timeout as vision-timeout so the client replaces the core; a screen without such a line makes none); fails_when=a failure passes silently, or the read runs on every screen; why_new=new branch; seam=perform (existing); no_claim=Vision's real failures, other macOS versions (skipped when Vision reads no space there)
+        let draw = { (text: String) throws -> CGImage in
+            let ctx = try XCTUnwrap(CGContext(
+                data: nil, width: 540, height: 230, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+            ctx.fill(CGRect(x: 0, y: 0, width: 540, height: 230))
+            for (t, size, y) in [("Play", 60.0, 20.0), (text, 30.0, 120.0)] {
+                let font = CTFontCreateWithName("Times-Roman" as CFString, size, nil)
+                ctx.textPosition = CGPoint(x: 40, y: 230 - y - size)
+                CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: t, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])), ctx)
+            }
+            return try XCTUnwrap(ctx.makeImage())
+        }
+        let e = Engine()
+        let real = e.perform
+        let lock = NSLock()
+        var seconds = 0
+        e.perform = { r, i in
+            if !r.usesLanguageCorrection { lock.withLock { seconds += 1 } }
+            try real(r, i)
+        }
+        var job = Job(command: "untranslated")
+        job.image = png(try draw("Open settings"))
+        job.name = "spaced.png"
+        XCTAssertNil(e.run(job).error)
+        XCTAssertEqual(seconds, 0, "no spaced line, no second read")
+        job.image = png(try draw("home.title"))
+        let found = e.run(job)
+        if ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 27 { // another macOS may read the line differently
+            XCTAssertEqual(found.findings.map(\.kind), ["raw-key"])
+            XCTAssertEqual(found.warnings, [])
+        }
+        try XCTSkipIf(seconds == 0, "this Vision reads the key without a space")
+        struct Failed: Error {}
+        e.perform = { r, i in if r.usesLanguageCorrection { try real(r, i) } else { throw Failed() } }
+        let failed = e.run(job)
+        e.perform = { r, i in if r.usesLanguageCorrection { try real(r, i) } }
+        let empty = e.run(job)
+        seconds = 0
+        e.perform = { r, i in
+            if r.usesLanguageCorrection { return try real(r, i) }
+            lock.withLock { seconds += 1 }
+            try DeadlineTests.never(r, i)
+        }
+        let wait = e.waitForVision
+        var limits: [DispatchTime] = []
+        e.waitForVision = { s, d in
+            limits.append(d)
+            return wait(s, limits.count == 1 ? d : .now() + 0.5) // one tile: the first wait is the first read's
+        }
+        let hung = e.run(job)
+        XCTAssertEqual(limits.count, 2)
+        XCTAssertEqual(limits.first, limits.last, "the second read shares the image's limit")
+        XCTAssertEqual(seconds, 1, "the second read is what hung")
+        for (env, code, text) in [(failed, "recognition-failed", "Vision failed"), (empty, "recognition-failed", "does not decide"), (hung, "vision-timeout", "did not finish")] {
+            XCTAssertEqual(env.verdict, "error", text)
+            XCTAssertEqual(env.error?.code, code, text)
+            XCTAssertTrue(env.error?.message.contains(text) == true, env.error?.message ?? "")
+        }
+    }
+
     /// 1000 x 10000 px: three tiles (spec 01), no upscale.
     static func tall() throws -> CGImage {
         try XCTUnwrap(CGContext(
@@ -363,11 +426,11 @@ final class DeadlineTests: XCTestCase {
     }
 
     func testVisionTimeoutFromEnvironment() {
-        XCTAssertEqual(Engine.visionTimeout([:]), 60)
+        XCTAssertEqual(Engine.visionTimeout([:]), 90)
         XCTAssertEqual(Engine.visionTimeout(["CATSCAN_VISION_TIMEOUT": "120"]), 120)
         XCTAssertEqual(Engine.visionTimeout(["CATSCAN_VISION_TIMEOUT": "0.5"]), 0.5)
         for bad in ["0", "-3", "abc", "", "inf", "nan"] {
-            XCTAssertEqual(Engine.visionTimeout(["CATSCAN_VISION_TIMEOUT": bad]), 60, bad)
+            XCTAssertEqual(Engine.visionTimeout(["CATSCAN_VISION_TIMEOUT": bad]), 90, bad)
         }
     }
 }

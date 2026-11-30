@@ -38,48 +38,154 @@ is the warning `known-missing` and every finding is new; an invalid one is the e
 
 ## Set up
 
+catscan runs on Apple silicon Macs only. On another host the server starts and lists its tools, and every call
+replies `unsupported-platform`.
+
+### One install: the plugin or extension
+
+The `catscan` plugin (Claude Code and Codex; Cursor when its Marketplace lists it) and the Gemini CLI extension start the server
+`npx -y @catscan/mcp@1.0.5` themselves and add the skills or the screen-check text. The server's version follows the
+plugin: update the plugin when you move the project's other catscan packages ([Upgrade](upgrade.md)).
+
+| Agent | Install | Check that it works |
+| --- | --- | --- |
+| Claude Code (CLI and the desktop app's Code tab) | `claude plugin marketplace add gatalifeltd/catscan`, then `claude plugin install catscan@catscan` | `claude mcp list` shows `plugin:catscan:catscan` connected |
+| Codex | `codex plugin marketplace add gatalifeltd/catscan`, then `codex plugin add catscan@catscan` | `codex mcp list` shows `catscan` |
+| Cursor | the `catscan` plugin, when the Cursor Marketplace lists it; until then the Add to Cursor link ([By hand](#by-hand)) and the [rule file](#instruction-files) | Settings, MCP shows `catscan` with its tools |
+| Gemini CLI | `gemini extensions install https://github.com/gatalifeltd/catscan` | `/mcp` in Gemini CLI lists `catscan` |
+
+Then ask for one check ([Check the setup](#check-the-setup)). Claude Desktop's chat runs no local server; use the Code tab or Claude Code.
+
+**Remove a server you added by hand.** Claude Code runs a hand-added `catscan` server at another version beside the
+plugin's, so the agent gets every tool twice. In Codex and Gemini CLI, and in Claude Code at the same version, the
+hand-added entry replaces the plugin's server, so plugin updates no longer move it. Remove the old entry:
+
+- Claude Code: `claude mcp remove catscan -s user` (or `-s local` from the project folder, `-s project` for a
+  `.mcp.json` entry); `claude mcp list` then shows only `plugin:catscan:catscan`.
+- Codex: delete the `[mcp_servers.catscan]` table from `~/.codex/config.toml`.
+- Cursor: delete the `catscan` entry from `.cursor/mcp.json` or `~/.cursor/mcp.json`.
+- Gemini CLI: delete `catscan` from `mcpServers` in `~/.gemini/settings.json`.
+
+The plugin's server takes no `env`. To set `CATSCAN_MCP_ROOTS` or `CATSCAN_VISION_TIMEOUT`, keep a hand-added
+`catscan` entry with an `env` block, as below. Codex and Gemini CLI then use that entry in place of the plugin's; in
+Claude Code turn the plugin's server off in `/mcp`. You move the pin in that entry yourself on every upgrade.
+
+### By hand
+
 Pin the server to the version of your other catscan packages. npm installs the catscan binary with it.
 
-### Claude Code
+**Claude Code:**
 
 ```bash
-claude mcp add catscan -- npx -y @catscan/mcp@1.0.4
+claude mcp add catscan -- npx -y @catscan/mcp@1.0.5
 ```
 
-### Cursor
-
+**Cursor:** [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=catscan&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjYXRzY2FuL21jcEAxLjAuNSJdfQ==), or
 `.cursor/mcp.json` in the project:
 
 ```json
-{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.4"] } } }
+{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.5"] } } }
 ```
 
-### Codex
-
-`~/.codex/config.toml`:
+**Codex**, `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.catscan]
 command = "npx"
-args = ["-y", "@catscan/mcp@1.0.4"]
+args = ["-y", "@catscan/mcp@1.0.5"]
+```
+
+**Gemini CLI**, `~/.gemini/settings.json`: the same `mcpServers` block as for Cursor.
+
+**VS Code** (GitHub Copilot agent mode): [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.5%2522%255D%257D), [Install in VS Code Insiders](https://vscode.dev/redirect?url=vscode-insiders%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.5%2522%255D%257D),
+or `.vscode/mcp.json` in the project:
+
+```json
+{ "servers": { "catscan": { "type": "stdio", "command": "npx", "args": ["-y", "@catscan/mcp@1.0.5"] } } }
 ```
 
 An unpinned `npx -y @catscan/mcp` runs whatever npm has that day, which can differ from the CLI your tests run.
 
 A pinned server moves with the project's other catscan packages and pins: [Upgrade](upgrade.md).
 
+### Other agents
+
+Each block starts the same server. Paste it into the file named, then restart the agent.
+
+**Cline:** MCP Servers, Configure MCP Servers opens `cline_mcp_settings.json`:
+
+```json
+{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.5"], "disabled": false } } }
+```
+
+**Roo Code:** Edit Project MCP opens `.roo/mcp.json` in the project (Edit Global MCP for every project):
+
+```json
+{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.5"], "timeout": 300 } } }
+```
+
+**Goose**, `~/.config/goose/config.yaml`:
+
+```yaml
+extensions:
+  catscan:
+    name: catscan
+    type: stdio
+    cmd: npx
+    args: ["-y", "@catscan/mcp@1.0.5"]
+    enabled: true
+    timeout: 300
+```
+
+**OpenCode**, `opencode.json` in the project (or `~/.config/opencode/opencode.json`), or run
+`opencode mcp add catscan -- npx -y @catscan/mcp@1.0.5`:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": { "servers": { "catscan": { "type": "local", "command": ["npx", "-y", "@catscan/mcp@1.0.5"] } } }
+}
+```
+
+**Continue**, `.continue/mcpServers/catscan.yaml` in the project (Continue uses MCP tools in agent mode):
+
+```yaml
+name: catscan
+version: 0.0.1
+schema: v1
+mcpServers:
+  - name: catscan
+    command: npx
+    args: ["-y", "@catscan/mcp@1.0.5"]
+```
+
+These agents read no skills from the plugin: paste the [`AGENTS.md` snippet](../../examples/agents/AGENTS.md.snippet)
+into the instruction file the agent reads.
+
+### Check the setup
+
+Ask: `Does screenshots/login.png show "Sign in"? Call the catscan check_text tool, do not open the image.` The reply
+names `check_text` and a verdict. If the agent runs the `catscan` command instead, its MCP server is not connected:
+
+- Node 22 or later must be on the PATH the agent starts servers with: `node -v` in a terminal.
+- Run `npx -y @catscan/mcp@1.0.5` once in a terminal: it downloads the server, then waits silently for a client
+  (stop it with Ctrl-C). An error there is the error the agent hit.
+- Restart the agent after installing a plugin or changing its MCP config.
+- The agent must run on the Mac that holds the screenshots; a cloud agent cannot reach them.
+
 ## Instruction files
 
 With the server installed an agent still opens a screenshot by habit. An instruction file tells it to ask catscan
-first and when the image is really needed. The three files carry the same core text:
+first and when the image is really needed. The four files carry the same core text:
 
 | Agent | File | Install |
 | --- | --- | --- |
-| Claude Code, Codex | [`plugins/catscan/skills/screen-check/`](../../plugins/catscan/skills/screen-check/SKILL.md) | the `catscan` plugin |
-| Cursor | [`examples/agents/cursor/catscan.mdc`](../../examples/agents/cursor/catscan.mdc) | copy to `.cursor/rules/` |
+| Claude Code, Codex, Cursor with the plugin | [`plugins/catscan/skills/screen-check/`](../../plugins/catscan/skills/screen-check/SKILL.md) | the `catscan` plugin |
+| Gemini CLI | [`GEMINI.md`](../../GEMINI.md) | the catscan extension |
+| Cursor without the plugin | [`examples/agents/cursor/catscan.mdc`](../../examples/agents/cursor/catscan.mdc) | copy to `.cursor/rules/` |
 | Codex without the plugin, any agent that reads `AGENTS.md` | [`examples/agents/AGENTS.md.snippet`](../../examples/agents/AGENTS.md.snippet) | paste into the project's `AGENTS.md` |
 
-The plugin does not start the MCP server; set that up as above.
+The plugin also starts the MCP server ([Set up](#set-up)).
 
 **Claude Code:**
 
@@ -91,7 +197,8 @@ claude plugin marketplace add gatalifeltd/catscan
 claude plugin install catscan@catscan
 ```
 
-The skill is `catscan:screen-check`. Update with `claude plugin update catscan@catscan`.
+The skill is `catscan:screen-check`. Update with `claude plugin marketplace update catscan`, then
+`claude plugin update catscan@catscan`, then `/reload-plugins` or a new session.
 
 **Codex:**
 
@@ -105,9 +212,11 @@ codex plugin add catscan@catscan
 
 Update with `codex plugin marketplace upgrade catscan`. Without the plugin, paste the `AGENTS.md` snippet instead.
 
-**Cursor:** copy `examples/agents/cursor/catscan.mdc` into the project's `.cursor/rules/`. The rule has
+**Cursor:** the `catscan` plugin brings the skill once the Cursor Marketplace lists it. Without the plugin, copy `examples/agents/cursor/catscan.mdc` into the project's `.cursor/rules/`. The rule has
 `alwaysApply: false`, so Cursor loads it when its description matches the task (screenshots, simulator, emulator,
 UI tests, localization). Update by copying the new file.
+
+**Gemini CLI:** the extension loads `GEMINI.md` into every session. Update with `gemini extensions update catscan`.
 
 **Other agents:** copy `plugins/catscan/skills/screen-check/` into the agent's skills folder, or paste the
 `AGENTS.md` snippet into whatever instruction file it reads. Update by copying again.
@@ -140,13 +249,14 @@ Errors are normal replies with `verdict: "error"` (or `"needs-reader"` for a lan
 | `no-roots` | the client sent no roots and the server started in `/`, the home folder or a folder above it: set `CATSCAN_MCP_ROOTS` in the server's `env` and restart the server |
 | `input-too-large` | a data file (results, baseline, known, expect, catalog, boxes, prices, device profile) is over 64 MB; run that step with the catscan CLI |
 | `unsupported-input` | pass an image (PNG, JPEG, HEIC), a video (MP4, MOV) for `check_video`, or a folder; a data file must be a regular file, not a FIFO or device |
-| `binary-not-found` | build `catscan-core` (above) or set `CATSCAN_CORE_BINARY` in the server's `env` |
+| `binary-not-found` | the package `@catscan/cli-darwin-arm64` is missing or incomplete: reinstall `@catscan/mcp`, or set `CATSCAN_CORE_BINARY` in the server's `env` |
 | `binary-failed` | retry the call once; if it fails again, restart the MCP server |
-| `vision-timeout`, `core-timeout` | the server already replaced the stuck `catscan-core` (after the 3rd failure in a row, it starts a new one on the next call): retry the call once; on a slow Mac set `CATSCAN_VISION_TIMEOUT` (seconds, default 60) in the server's `env` ([`docs/cli.md`](../cli.md#recognition)) |
+| `vision-timeout`, `core-timeout` | the server already replaced the stuck `catscan-core` (after the 3rd failure in a row, it starts a new one on the next call): retry the call once; on a slow Mac set `CATSCAN_VISION_TIMEOUT` (seconds, default 90) in the server's `env` ([`docs/cli.md`](../cli.md#recognition)) |
+| `recognition-failed` | retry the call once; when the message names a line that may be a raw key and it is no key, pass that line in `allow` |
 | `unsupported-platform` | catscan needs macOS on Apple silicon |
 | `reader-missing` (`needs-reader`) | tell the user the install command in the hint once, then read the image yourself |
 | `install-incomplete` | `npm install @catscan/cli@<version>` |
-| `results-invalid`, `baseline-*` (`compare_to_baseline`) | `results-invalid`: run `catscan results validate` on the named file; a `baseline-*` code and its hint are those of the CLI ([`docs/cli.md`](../cli.md#diagnostic-codes)) |
+| `results-invalid`, `baseline-*` (`compare_to_baseline`) | `results-invalid`: run `npx @catscan/cli results validate` on the named file; a `baseline-*` code and its hint are those of the CLI ([`docs/cli.md`](../cli.md#diagnostic-codes)) |
 
 An argument the tool does not know is rejected with `isError: true` naming the field.
 

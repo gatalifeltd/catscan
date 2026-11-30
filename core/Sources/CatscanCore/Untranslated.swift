@@ -87,6 +87,77 @@ public enum Untranslated {
         let spaced = raw.components(separatedBy: ".").dropFirst().filter { $0.first?.isWhitespace == true }.count
         return segs.first == "www" || notKeys.contains(segs.last!) || countryCodes.contains(segs.last!) || spaced >= 2
     }
+    /// TODO-112: the line closed up when one space precedes its only spaced dot (`home .title`): two words, the second
+    /// starting with the dot. A dot with a space on both sides, or a second spaced dot, is prose.
+    static func spaceBeforeDot(_ t: String) -> String? {
+        let p = t.split(whereSeparator: \.isWhitespace)
+        guard p.count == 2, p[1].first == ".", p[0].last != ".", p[0].count + p[1].count + 1 == t.count else { return nil }
+        return String(p[0] + p[1])
+    }
+    static func isRawKey(_ k: String) -> Bool {
+        rawKey.firstMatch(in: k, range: NSRange(k.startIndex..., in: k)) != nil && !notKey(k, raw: k)
+    }
+    static func clean(_ l: RecognizedLine) -> String { l.text.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespaces) }
+
+    /// TODO-112: dotfiles and file types beside `notKeys`; the second read below sometimes drops a real space before these.
+    static let dotNames: Set<String> = [
+        "env", "git", "github", "gitlab", "vscode", "ssh", "npm", "husky", "gitignore", "gitattributes", "gitkeep",
+        "dockerignore", "eslintrc", "prettierrc", "npmrc", "nvmrc", "bashrc", "zshrc", "vimrc", "htaccess", "css", "scss", "less",
+        "ts", "tsx", "jsx", "mjs", "cjs", "sql", "log", "ini", "toml", "cfg", "conf", "bat", "cmd", "exe", "msi", "dll", "jar", "iso",
+        "bin", "psd", "eps", "bmp", "ico", "tif", "tiff", "ttf", "otf", "woff", "woff2", "tsv", "srt", "vtt", "ipynb", "java", "cpp",
+        "swift", "tex", "bak", "tmp",
+    ]
+    /// The closed-up form of `t` when it may be such a key by shape: one, and no dotfile or file type after the space
+    /// (`.github` and `.config.toml`, but `.github.button` is no file; `.env.local` is).
+    static func spacedKey(_ t: String) -> String? {
+        guard let k = spaceBeforeDot(t), isRawKey(k) else { return nil }
+        let name = t.split(whereSeparator: \.isWhitespace)[1].split(separator: ".")
+        return dotNames.contains(String(name.last!)) || name.first == "env" ? nil : k
+    }
+    /// The lines (by index) that only the second read, with language correction off, can tell: correction adds that space,
+    /// and text drawn with a space (`type .help`) mostly keeps it in both reads (TODO-112 D2). A catalog key or string and
+    /// an allowed line are decided without it.
+    static func spacedLines(_ u: UntranslatedJob, _ lines: [RecognizedLine], locale: String) -> [Int: String] {
+        var out: [Int: String] = [:]
+        if u.baseOnly || u.kinds?.contains("raw-key") == false { return out }
+        for (i, l) in lines.enumerated() { out[i] = spacedKey(clean(l)) }
+        if out.isEmpty { return out }
+        let keys = u.prepared.get { prepare(u) }.keys
+        let allow = Set(u.allow.map { TextMatch.normalize($0, locale: locale) })
+        return out.filter { i, k in
+            let t = clean(lines[i])
+            return !keys.exact.contains(k) && !keys.isText(t) && keys.loose(t) == nil
+                && !allow.contains(TextMatch.normalize(t, locale: locale)) && !allow.contains(TextMatch.normalize(k, locale: locale))
+        }
+    }
+    /// Whether a second-read box is the line at `l`: on its row, not a neighbor touching it.
+    static func sameLine(_ r: CGRect, _ l: CGRect) -> Bool {
+        r.minY <= l.midY && l.midY <= r.maxY && min(r.maxX, l.maxX) - max(r.minX, l.minX) >= min(r.width, l.width) / 2
+    }
+    /// What the second read says of `line`, closed up `k`: a key (true), text (false: the space is at the same dot, or
+    /// it is a file name the first read misread, `cat .bashre` then `cat.bashrc`), or nil, undecided: no single box on that
+    /// row shows the line (at most one character misread, so no moved dot), or it ends in a domain or a `notKeys` file type.
+    static func secondRead(_ k: String, _ line: RecognizedLine, _ uncorrected: [RecognizedLine]) -> Bool? {
+        let spacedDot = clean(line).prefix { !$0.isWhitespace }.filter { $0 == "." }.count
+        var said: Bool?
+        for l in uncorrected where sameLine(l.rect, line.rect) {
+            let t = clean(l).lowercased()
+            guard t.contains("."), TextMatch.editDistance(t.filter { !$0.isWhitespace }, k) <= min(1, k.count / 4) else { continue }
+            let dots = t.indices.filter { t[$0] == "." }
+            if dots.count > spacedDot, dots[spacedDot] > t.startIndex, t[t.index(before: dots[spacedDot])].isWhitespace { said = false; continue }
+            // Space after the dot is OCR noise, as on a first read (spec 17 D33).
+            let c = t.replacingOccurrences(of: "\\.\\s+", with: ".", options: .regularExpression)
+            let last = c.split(separator: ".").last.map(String.init) ?? ""
+            if rawKey.firstMatch(in: c, range: NSRange(c.startIndex..., in: c)) == nil || notKey(c, raw: t) { continue }
+            if !dotNames.contains(last) { return true }
+            said = false
+        }
+        return said
+    }
+    /// The first line of `spaced` (reading order) the second read leaves undecided.
+    static func unread(_ spaced: [Int: String], _ lines: [RecognizedLine], by uncorrected: [RecognizedLine]) -> RecognizedLine? {
+        spaced.sorted { $0.key < $1.key }.first { secondRead($0.value, lines[$0.key], uncorrected) == nil }.map { lines[$0.key] }
+    }
     // A conversion followed by a letter is prose ("50%discount"), and `%%` is a literal percent sign.
     static let fixed = "\\{\\{\\s*[A-Za-z_][\\w.]*\\s*\\}\\}|\\$\\{[A-Za-z_][\\w.]*\\}|\\{[A-Za-z_][\\w.]*\\}|(?<!%)%(?:\\d+\\$)?[@ds](?![A-Za-z])"
     static let byStyle: [String: String] = [
@@ -261,7 +332,9 @@ public enum Untranslated {
         /// a catalog text also has (`Daily bonus` for `daily.bonus`) matches only when the line shows a key
         /// separator (`daily_bonus`, `DAILY.BONUS`); with spaces alone it is that text.
         func open(_ c: String, _ t: String) -> Bool {
-            !isText(t) && (!guarded.contains(c.lowercased()) || Untranslated.visible(t)) && !textCut(c, t)
+            // TODO-112: `ASP .NET` is the string `ASP.NET`; a lowercase line is a key shipped as its own value.
+            if t != t.lowercased(), let b = Untranslated.spaceBeforeDot(t), isText(b) { return false }
+            return !isText(t) && (!guarded.contains(c.lowercased()) || Untranslated.visible(t)) && !textCut(c, t)
         }
 
         /// A line cut by an ellipsis whose visible part starts a catalog text (`contact.support...` for
@@ -333,13 +406,14 @@ public enum Untranslated {
     static let readSeparators: Set<Character> = [",", "·", "•", "‧", "∙", "|"]
     /// Punctuation around a key inside a sentence (`Tippe auf menu.play.`, `"settings.support":`).
     /// A separator Vision kept: a key separator, or a `,` or `|` misread of one, between two letters or digits; a
-    /// `.` before a space (D33); or a middle dot or bullet. `SETTINGS: SUPPORT` and `OPTIONS - AUDIO` are title
-    /// punctuation.
+    /// `.` before a space (D33) or after one (TODO-112); or a middle dot or bullet. `SETTINGS: SUPPORT` and
+    /// `OPTIONS - AUDIO` are title punctuation.
     static func visible(_ t: String) -> Bool {
         let c = Array(t)
         let word = { (i: Int) in i >= 0 && i < c.count && (c[i].isLetter || c[i].isNumber) }
         for (i, ch) in c.enumerated() {
             if ["·", "•", "‧", "∙"].contains(ch) { return true }
+            if ch == ".", i > 1, c[i - 1] == " ", word(i - 2), word(i + 1) { return true }
             guard keySeparators.contains(ch) || ch == "," || ch == "|", word(i - 1) else { continue }
             if word(i + 1) || (ch == "." && i + 1 < c.count && c[i + 1] == " " && word(i + 2)) { return true }
         }
@@ -479,7 +553,8 @@ public enum Untranslated {
     }
 
     public static func evaluate(
-        _ u: UntranslatedJob, lines: [RecognizedLine], locale: String, guardScripts: Bool, aspect: Double = 1
+        _ u: UntranslatedJob, lines: [RecognizedLine], locale: String, guardScripts: Bool, aspect: Double = 1,
+        uncorrected: [RecognizedLine] = []
     ) -> ([Finding], [Diagnostic]) {
         var warnings: [Diagnostic] = []
         let bl = u.baseLocale
@@ -494,7 +569,7 @@ public enum Untranslated {
         var masked = lines // rule 1 reads these: a catalog key inside a line is blanked (TODO-031)
         let keyIndex = prep.keys
         let placeholder = u.baseOnly ? nil : placeholderPattern(u.styles)
-        let clean = { (l: RecognizedLine) in l.text.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespaces) }
+        let spaced = uncorrected.isEmpty ? [:] : spacedLines(u, lines, locale: locale)
         let allowedLine = { (t: String) in allowLine.contains(TextMatch.normalize(t, locale: locale)) }
         let rawKeyFinding = { (i: Int, box: CGRect, line: String, keys: [String]) -> Finding in
             var f = Finding(kind: "raw-key", box: Geometry.box(box), line: line)
@@ -539,13 +614,17 @@ public enum Untranslated {
         }
         for (i, l) in lines.enumerated() where !u.baseOnly {
             let t = clean(l)
-            if t.isEmpty || allowedLine(t) { continue }
+            // TODO-112: `home.title` in the allow list is also the line read as `home .title`.
+            if t.isEmpty || allowedLine(t) || spaceBeforeDot(t).map(allowedLine) == true { continue }
             let whole = NSRange(t.startIndex..., in: t)
             if !keyLines.contains(i) {
                 // Vision often reads `settings.language` as `settings. language` (D33).
                 let k = t.replacingOccurrences(of: "\\.\\s+", with: ".", options: .regularExpression)
                 var keys: [String]? = keyIndex.exact.contains(k) ? [k] : nil
                 if keys == nil, rawKey.firstMatch(in: k, range: NSRange(k.startIndex..., in: k)) != nil, !notKey(k, raw: t) { keys = [] }
+                // TODO-112: one space before the dot, the line nothing but the key.
+                if keys == nil, let b = spaceBeforeDot(t), keyIndex.exact.contains(b), !keyIndex.isText(t), !keyIndex.isText(b) { keys = [b] }
+                if keys == nil, let b = spaced[i], secondRead(b, l, uncorrected) == true { keys = [] }
                 if keys == nil { keys = keyIndex.loose(t) ?? keyIndex.caps(t) ?? keyIndex.cut(t) }
                 if let keys {
                     keyLines.insert(i)

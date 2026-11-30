@@ -22,7 +22,8 @@ const die = (code, message, fix) => { console.error(`${ME}: ${code}: ${message} 
 export const PACKAGES = ['cli', 'core-js', 'cli-darwin-arm64', 'mcp', 'playwright'].map((p) => `@catscan/${p}`);
 export const CI_FILES = [/^\.github\/workflows\/[^/]+\.ya?ml$/, /^\.gitlab-ci\.ya?ml$/, /^\.circleci\/config\.ya?ml$/,
   /^bitrise\.ya?ml$/, /^codemagic\.ya?ml$/, /^azure-pipelines\.ya?ml$/, /^\.buildkite\/[^/]+\.ya?ml$/, /^Jenkinsfile$/];
-export const MCP_FILES = ['.mcp.json', '.codex/config.toml', '.cursor/mcp.json'];
+export const MCP_FILES = ['.mcp.json', '.codex/config.toml', '.cursor/mcp.json', '.vscode/mcp.json', '.roo/mcp.json', 'opencode.json',
+  '.continue/mcpServers/catscan.yaml'];
 export const RULE_FILES = /(^|\/)(AGENTS\.md|CLAUDE\.md|docs\/testing\.md)$/;
 export const MARKERS = [
   { block: 'test-speedup:testing-rules', re: /<!-- test-speedup:testing-rules start\b/ },

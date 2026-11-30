@@ -51,7 +51,7 @@ const BIN = path.join(WORK, "bin");
 const started = Date.now();
 const booted = [];
 const failures = [];
-// The owner's Mac is shared: under heavy load Vision can exceed its default 60 s deadline on one image
+// The owner's Mac is shared: under heavy load Vision can exceed its default deadline on one image
 // (vision-timeout, exit 4), which says nothing about the recipe. The run records the deadline and the load.
 process.env.CATSCAN_VISION_TIMEOUT ||= "180";
 const record = { spec: 14, script: "scripts/e2e-maestro.sh", started_at: new Date().toISOString().replace(/\.\d+Z$/, "Z"), platforms: {} };

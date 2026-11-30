@@ -106,9 +106,9 @@ function lintText(f) {
 }
 
 // Spec 10: the agent instruction files share one core text byte for byte (D6) and stay short, since an agent
-// pays for them as context. Checked when the root has examples/agents/ or any of the three files (the repo; lint
+// pays for them as context. Checked when the root has examples/agents/ or any of the agent files (the repo; lint
 // fixtures without them opt out), so deleting some of them fails here and deleting all fails the tool-name test.
-const AGENT_FILES = ['plugins/catscan/skills/screen-check/SKILL.md', 'examples/agents/cursor/catscan.mdc', 'examples/agents/AGENTS.md.snippet'];
+const AGENT_FILES = ['plugins/catscan/skills/screen-check/SKILL.md', 'examples/agents/cursor/catscan.mdc', 'examples/agents/AGENTS.md.snippet', 'GEMINI.md'];
 if (existsSync(join(root, 'examples/agents')) || AGENT_FILES.some((f) => existsSync(join(root, f)))) {
   const cores = [];
   for (const f of AGENT_FILES) {
