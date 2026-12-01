@@ -54,8 +54,8 @@ catscan runs on Apple silicon Macs only. In Claude Code and Codex one install gi
 
 - **Claude Code** (CLI and the desktop app's Code tab): `claude plugin marketplace add gatalifeltd/catscan`, then `claude plugin install catscan@catscan`.
 - **Codex:** `codex plugin marketplace add gatalifeltd/catscan`, then `codex plugin add catscan@catscan`.
-- **Cursor:** [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=catscan&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjYXRzY2FuL21jcEAxLjAuNSJdfQ==) adds the server; copy the [rule file](examples/agents/cursor/catscan.mdc) to `.cursor/rules/` and the [skill folders](plugins/catscan/skills/). When the Cursor Marketplace lists the `catscan` plugin, that one install brings the server and the skills.
-- **VS Code:** the server: [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.5%2522%255D%257D), [Install in VS Code Insiders](https://vscode.dev/redirect?url=vscode-insiders%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.5%2522%255D%257D).
+- **Cursor:** [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=catscan&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjYXRzY2FuL21jcEAxLjAuNiJdfQ==) adds the server; copy the [rule file](examples/agents/cursor/catscan.mdc) to `.cursor/rules/` and the [skill folders](plugins/catscan/skills/). When the Cursor Marketplace lists the `catscan` plugin, that one install brings the server and the skills.
+- **VS Code:** the server: [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.6%2522%255D%257D), [Install in VS Code Insiders](https://vscode.dev/redirect?url=vscode-insiders%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.6%2522%255D%257D).
 - **Gemini CLI:** `gemini extensions install https://github.com/gatalifeltd/catscan` (the server and the screen-check text).
 - **Cline, Roo Code, Goose, OpenCode, Continue:** a config block for each in the [MCP recipe](docs/recipes/mcp.md#other-agents).
 
@@ -90,7 +90,7 @@ Keep the global version the same as the project's (`catscan --version`, `npx @ca
 
 - **CLI and CI:** `@catscan/cli`, as above ([`docs/cli.md`](docs/cli.md), [CI recipes](docs/recipes/ci.md)).
 - **Playwright tests:** `npm install --save-dev @catscan/playwright` ([recipe](docs/recipes/playwright.md)).
-- **Coding agents:** the `catscan` plugin brings the MCP server `npx -y @catscan/mcp@1.0.5` with the [agent skills](#agent-skills), the Gemini CLI extension brings it with the screen-check text; to set the server up by hand, see the [recipe](docs/recipes/mcp.md).
+- **Coding agents:** the `catscan` plugin brings the MCP server `npx -y @catscan/mcp@1.0.6` with the [agent skills](#agent-skills), the Gemini CLI extension brings it with the screen-check text; to set the server up by hand, see the [recipe](docs/recipes/mcp.md).
 
 ## First run
 

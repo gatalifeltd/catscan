@@ -1,6 +1,6 @@
 {
   "name": "catscan",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "catscan checks run on Apple silicon Macs only. The plugin brings the catscan MCP server and four agent skills: screen-check has the agent check screenshots with catscan instead of opening them; test-speedup makes a test suite and its CI faster and cheaper without weakening what it proves; catscan-adopt wires catscan checks into a project's existing tests; catscan-upgrade moves every place a project holds catscan to one version.",
   "author": {
     "name": "GATALIFE LTD"

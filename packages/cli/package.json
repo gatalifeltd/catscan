@@ -1,6 +1,6 @@
 {
   "name": "@catscan/cli",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Command line for catscan: checks rendered UI text in app and game screenshots, web pages and screen recordings for truncation, overlap, missing, untranslated and wrong-language strings and wrong formats, with PASS/FAIL verdicts. Runs on Apple silicon Macs, locally or on macOS CI runners.",
   "license": "Apache-2.0",
   "repository": { "type": "git", "url": "git+https://github.com/gatalifeltd/catscan.git", "directory": "packages/cli" },
@@ -11,6 +11,6 @@
   "files": ["bin"],
   "engines": { "node": ">=22" },
   "dependencies": {
-    "@catscan/core-js": "1.0.5"
+    "@catscan/core-js": "1.0.6"
   }
 }

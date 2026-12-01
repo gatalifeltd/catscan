@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@catscan/mcp@1.0.5"
+        "@catscan/mcp@1.0.6"
       ]
     }
   }

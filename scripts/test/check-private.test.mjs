@@ -51,6 +51,15 @@ test("a clean tree passes", () => {
   assert.match(r.out, /check-private: ok \(5 files, 1 private names\)/);
 });
 
+// Value: protects=the plugin icon lands and no other image under plugins/ does; fails_when=the exception widens to the folder or skips the metadata rule; why_new=first media path outside docs/ and bench/ (TODO-114); seam=none; no_claim=none
+test("the plugin icon may land, with no metadata, and no other image beside it", () => {
+  const icon = "plugins/catscan/.claude-plugin/icon.png";
+  assert.equal(run(tree({ [icon]: png() })).code, 0);
+  const r = run(tree({ [icon]: png("eXIf"), "plugins/catscan/icon.png": png(), [`x/${icon}`]: png(), [`${icon}.png`]: png() }));
+  for (const line of [`image-metadata ${icon}:1`, "media-outside plugins/catscan/icon.png:1", `media-outside x/${icon}:1`, `media-outside ${icon}.png:1`]) assert.ok(r.err.includes(line), `missing ${line}\n${r.err}`);
+  assert.equal(r.err.match(/^(media-outside|image-metadata) /gm).length, 4);
+});
+
 test("each rule fails with rule ID, file:line and hint, and never prints the private name", () => {
   const r = run(tree({
     "docs/notes.md": `intro\nBuilt for ${NAME.toLowerCase()} screens.\n`,

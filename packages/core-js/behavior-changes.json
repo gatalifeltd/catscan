@@ -2,6 +2,45 @@
   "schema": 1,
   "releases": [
     {
+      "version": "1.0.6",
+      "state": {
+        "protocol": 23,
+        "results_schema": [
+          1,
+          2
+        ],
+        "doctor_schema": "https://catscan.dev/schema/doctor-1.json",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "changes": [
+        {
+          "kind": "output",
+          "id": "mcp-ambiguous-path",
+          "text": "a relative path that exists in two or more allowed roots replies `ambiguous-path` instead of taking the first root.",
+          "opt_out": "pass the absolute path"
+        },
+        {
+          "kind": "output",
+          "id": "mcp-cursor-roots",
+          "text": "in Cursor the open folders are used in place of `CATSCAN_MCP_ROOTS` and the server's working directory, so a path outside them replies `path-outside-root`.",
+          "opt_out": "none; add the folder to the workspace"
+        },
+        {
+          "kind": "output",
+          "id": "mcp-roots-asked-again",
+          "text": "a client that does not announce changes to its workspace roots is asked for them on every call, and when a client that gave roots fails to answer or sends only roots catscan cannot use, that call replies `no-roots`.",
+          "opt_out": "none"
+        }
+      ]
+    },
+    {
       "version": "1.0.5",
       "state": {
         "protocol": 23,

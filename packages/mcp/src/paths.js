@@ -6,6 +6,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { fileURLToPath } = require("url");
 
 class PathError extends Error {
   constructor(code, message, hint) {
@@ -45,6 +46,30 @@ function normalizeRoots(list) {
   return out;
 }
 
+/**
+ * The client's roots/list entries: file:// URIs, and absolute paths, which Cursor sends in `uri` against the MCP spec
+ * (TODO-114). A bare path is taken literally. Returns { roots (realpaths), dropped (one reason per unusable entry) }.
+ */
+function clientRoots(list) {
+  const roots = [];
+  const dropped = [];
+  for (const x of list) {
+    const uri = x?.uri;
+    let reason = null;
+    try {
+      const p = typeof uri === "string" && uri.startsWith("file://") ? fileURLToPath(uri) : uri;
+      if (typeof p !== "string" || !path.isAbsolute(p)) reason = "neither a file:// URI nor an absolute path";
+      else {
+        const [real] = normalizeRoots([p]);
+        if (real === undefined) reason = "not found or not readable";
+        else if (!roots.includes(real)) roots.push(real);
+      }
+    } catch (e) { reason = e.message; }
+    if (reason) dropped.push(`${(JSON.stringify(uri) ?? "no uri").slice(0, 200)} (${reason})`);
+  }
+  return { roots, dropped };
+}
+
 /** `CATSCAN_MCP_ROOTS`: absolute paths joined by the path delimiter (`:` on macOS). */
 function envRoots(env = process.env) {
   return (env.CATSCAN_MCP_ROOTS || "").split(path.delimiter).filter(Boolean);
@@ -52,19 +77,20 @@ function envRoots(env = process.env) {
 
 const rootList = (roots) => roots.join(", ");
 
-const NO_ROOTS_HINT = "set CATSCAN_MCP_ROOTS in the catscan server's env to the project folders (absolute paths joined by :) and restart the server, or start the client in a project folder";
+const NO_ROOTS_HINT = "open a project folder in the client, or set CATSCAN_MCP_ROOTS in the catscan server's env to the project folders (absolute paths joined by :) and restart the server";
 
 /**
  * TODO-107: the server's working directory as the root nobody named. `/`, the home folder or a folder above it would
- * open every screenshot on the disk to an agent, so they fail closed with PathError no-roots.
+ * open every screenshot on the disk to an agent, so they fail closed with PathError no-roots. `why` says why no
+ * client root is used.
  */
-function implicitRoots(cwd, home = os.homedir()) {
+function implicitRoots(cwd, home = os.homedir(), why = "the client sent no workspace roots") {
   const roots = normalizeRoots([cwd]);
   let realHome = home;
   try { realHome = fs.realpathSync(home); } catch {}
   const wide = roots.find((r) => r === path.parse(r).root || inside(realHome, [r]));
   if (wide || !roots.length) {
-    throw new PathError("no-roots", `no allowed roots: the client sent no workspace roots, CATSCAN_MCP_ROOTS is unset, and the server's working directory ${wide || cwd} is too wide to allow`, NO_ROOTS_HINT);
+    throw new PathError("no-roots", `no allowed roots: ${why}, CATSCAN_MCP_ROOTS is unset, and the server's working directory ${wide || cwd} is too wide to allow`, NO_ROOTS_HINT);
   }
   return roots;
 }
@@ -86,7 +112,7 @@ function checkSize(abs, name = "file", max = MAX_DATA_BYTES) {
 }
 
 /**
- * Resolves one argument against the roots. Returns { abs, exists }. Throws PathError
+ * Resolves one argument against the roots. Returns { abs, exists }. Throws PathError ambiguous-path,
  * path-outside-root, or input-not-found when `mustExist` and the path is missing.
  * Containment is checked before anything reads the file (D13).
  */
@@ -94,9 +120,17 @@ function resolve(arg, roots, { mustExist = false, name = "path", maxBytes = null
   let abs;
   if (path.isAbsolute(arg)) abs = path.resolve(arg);
   else {
-    // D14: the first root where the path exists, else the first root.
+    // D14: the root where the path exists, else the first root. In two roots it is ambiguous (TODO-114 D9): the first
+    // one may be another project.
     // Only contained candidates are probed, so an error never says whether an outside file exists.
-    abs = roots.map((r) => path.resolve(r, arg)).find((p) => inside(realish(p), roots) && fs.existsSync(p)) || path.resolve(roots[0], arg);
+    const found = roots.map((r) => path.resolve(r, arg)).filter((p) => inside(realish(p), roots) && fs.existsSync(p));
+    // By inode: on a case-insensitive volume one folder has several spellings.
+    const id = (p) => { const s = fs.statSync(p, { bigint: true }); return `${s.dev}:${s.ino}`; };
+    if (found.length > 1 && new Set(found.map(id)).size > 1) {
+      throw new PathError("ambiguous-path", `${name} ${arg} exists under more than one allowed root (${found.slice(0, 3).join(", ")}${found.length > 3 ? ` and ${found.length - 3} more` : ""})`,
+        "pass the absolute path of the one you mean");
+    }
+    abs = found[0] || path.resolve(roots[0], arg);
   }
   if (!inside(realish(abs), roots)) {
     throw new PathError("path-outside-root", `${name} ${abs} is outside the allowed roots (${rootList(roots)})`,
@@ -118,4 +152,4 @@ function display(abs, roots) {
   return root ? path.relative(root, real) || path.basename(real) : abs;
 }
 
-module.exports = { display, resolve, inside, realish, normalizeRoots, envRoots, implicitRoots, checkSize, MAX_DATA_BYTES, PathError };
+module.exports = { display, resolve, inside, realish, normalizeRoots, clientRoots, envRoots, implicitRoots, checkSize, MAX_DATA_BYTES, PathError };

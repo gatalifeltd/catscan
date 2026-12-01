@@ -2,6 +2,23 @@
 
 All notable changes to catscan, newest first. catscan was developed privately before its first public version; earlier versions are not listed.
 
+## [1.0.6] - 2026-12-01
+
+### Fixed
+- The MCP server works in Cursor. Cursor sends the open folders as plain paths where the MCP standard has `file://` URIs, catscan refused that reply, and as a Cursor plugin, started in the home folder, it answered every call with `no-roots`. It now takes both forms. In Cursor the open folders now come before `CATSCAN_MCP_ROOTS`, as in other clients that send roots; add a folder to the workspace to allow it.
+- One workspace root that catscan cannot use no longer voids the others the client sent. It is named on the server's stderr.
+- A client that does not announce changes to its workspace roots, such as Cursor or Claude Code, is asked for them on every call; the first answer was kept until the server restarted. When a client that gave roots fails to answer, or sends only roots catscan cannot use, that call is `no-roots` and can be retried.
+- A relative path that exists in two or more workspace roots is an `ambiguous-path` error that names the files; the first root won. In a client with several open folders the first one could be another project.
+- The `no-roots` message says why no workspace root is used: the client sends none, sent an empty list, sent none that catscan can use, or its reply failed. The hint starts with opening a project folder.
+
+### Behavior changes
+- `output` mcp-ambiguous-path: a relative path that exists in two or more allowed roots replies `ambiguous-path` instead of taking the first root. Opt out: pass the absolute path.
+- `output` mcp-cursor-roots: in Cursor the open folders are used in place of `CATSCAN_MCP_ROOTS` and the server's working directory, so a path outside them replies `path-outside-root`. Opt out: none; add the folder to the workspace.
+- `output` mcp-roots-asked-again: a client that does not announce changes to its workspace roots is asked for them on every call, and when a client that gave roots fails to answer or sends only roots catscan cannot use, that call replies `no-roots`. Opt out: none.
+
+### Docs
+- The MCP recipe says in which folder Claude Code, Codex and the Cursor plugin start the server and which of them send workspace roots. It said Cursor starts it in the project folder, which a plugin's server does not.
+
 ## [1.0.5] - 2026-11-30
 
 ### Added

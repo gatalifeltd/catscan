@@ -28,11 +28,12 @@ export const HINTS = {
   'names-missing': 'set CATSCAN_PRIVATE_NAMES or CATSCAN_PRIVATE_NAMES_FILE; this run requires the name list',
 };
 
-// Screenshot and video formats: a file of these types outside bench/ and docs/ never lands (spec 25).
+// Screenshot and video formats: a file of these types outside bench/ and docs/ never lands (spec 25),
+// the plugin's icon aside (TODO-114).
 const MEDIA = /\.(png|jpe?g|heic|webp|gif|tiff?|avif|bmp|mp4|m4v|mov|webm|mkv|avi)$/i;
 const IMAGE = /\.(png|jpe?g|heic|webp|avif|tiff?|gif)$/i;
 const HUMAN_TEXT = /\.(md|mdc|txt|ya?ml|html)$/i;
-const MEDIA_HOME = /^(bench|docs)\//;
+const MEDIA_HOME = /^((bench|docs)\/|plugins\/catscan\/\.claude-plugin\/icon\.png$)/;
 // Placeholder users that docs and tests use on purpose; a real account name is caught here or by the name list.
 const PLACEHOLDER_USERS = new Set(['me', 'you', 'user', 'username', 'runner', 'example', 'name', 'someone', 'shared']);
 // Two forms: a user folder followed by more path at any depth (firmlinks, /Volumes, -I/Users/me/, file:///home/me/),

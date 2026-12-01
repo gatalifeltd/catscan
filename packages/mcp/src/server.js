@@ -6,7 +6,6 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
-const { fileURLToPath } = require("url");
 const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js");
 const { RootsListChangedNotificationSchema } = require("@modelcontextprotocol/sdk/types.js");
 const { z } = require("zod");
@@ -125,8 +124,12 @@ const errorReply = (p, e) => {
 };
 const text = (obj) => ({ content: [{ type: "text", text: JSON.stringify(obj) }] });
 
+const brief = (reasons) => reasons.slice(0, 3).join(", ") + (reasons.length > 3 ? ` and ${reasons.length - 3} more` : "");
+// Not the SDK's schema: it refuses the whole reply for one entry that is no file:// URI (TODO-114).
+const RootsReply = z.object({ roots: z.array(z.unknown()) });
+
 /**
- * Builds the MCP server. Options (tests): platform, arch, env, cwd, startServer() for the backend,
+ * Builds the MCP server. Options (tests): platform, arch, env, cwd, log(), startServer() for the backend,
  * loadCore() for @catscan/core-js.
  */
 function createServer(opts = {}) {
@@ -134,6 +137,7 @@ function createServer(opts = {}) {
   const arch = opts.arch || process.arch;
   const env = opts.env || process.env;
   const cwd = opts.cwd || process.cwd();
+  const log = opts.log || ((s) => process.stderr.write(s));
   const maxBytes = opts.maxDataBytes ?? paths.MAX_DATA_BYTES; // TODO-107: lowered by the tests only
   const supported = platform === "darwin" && arch === "arm64";
   const loadCore = opts.loadCore || (() => require("@catscan/core-js"));
@@ -153,22 +157,46 @@ function createServer(opts = {}) {
 
   let clientRoots = null; // null: not fetched
   let rootsGen = 0; // a list_changed during a fetch must not be overwritten by the older answer
+  let rooted = false; // the client has given usable roots
+  let said = null;
   mcp.server.setNotificationHandler(RootsListChangedNotificationSchema, () => { clientRoots = null; rootsGen++; });
   async function roots() {
-    if (clientRoots === null && mcp.server.getClientCapabilities()?.roots) {
+    const cap = mcp.server.getClientCapabilities()?.roots;
+    let got = clientRoots;
+    let why = cap ? "the client sent no workspace roots" : "the client does not send workspace roots";
+    let bad = false; // the reply failed or no entry of it is usable
+    if (cap && !got) {
       const gen = rootsGen;
-      let fetched = [];
       try {
-        const r = await mcp.server.listRoots(undefined, { timeout: 5000 });
-        fetched = paths.normalizeRoots(r.roots.filter((x) => x.uri.startsWith("file:")).map((x) => fileURLToPath(x.uri)));
-        if (gen === rootsGen) clientRoots = fetched;
-      } catch {} // a failed fetch is retried on the next call, not cached
-      if (fetched.length) return fetched;
+        const r = await mcp.server.request({ method: "roots/list" }, RootsReply, { timeout: 5000 });
+        got = paths.clientRoots(r.roots);
+        // TODO-114 D3: a client that does not announce changes is asked again on every call, and so is one whose reply
+        // has an unusable entry: the folder may come back without a notification.
+        if (cap.listChanged && gen === rootsGen && !got.dropped.length) clientRoots = got;
+        if (got.dropped.length) say(`ignored workspace roots from the client: ${brief(got.dropped)}`);
+      } catch (e) { // a failed fetch is retried on the next call, not cached
+        why = `the client's roots/list reply failed (${e.message.replace(/\s+/g, " ").slice(0, 200)})`;
+        say(why);
+        bad = true;
+      }
     }
-    if (clientRoots && clientRoots.length) return clientRoots;
+    if (got?.roots.length) {
+      rooted = true;
+      return got.roots;
+    }
+    if (got?.dropped.length) {
+      why = `the client sent no usable workspace root: ${brief(got.dropped)}`;
+      bad = true;
+    }
+    // A relative path must not move to another folder for one call (TODO-114 D8).
+    if (rooted && bad) throw new paths.PathError("no-roots", `no allowed roots: ${why}, and the roots it gave before may be out of date`, HINTS["binary-failed"]);
     const fromEnv = paths.normalizeRoots(paths.envRoots(env));
     // TODO-107: a cwd of /, the home folder or above fails closed (no-roots) instead of opening the disk.
-    return fromEnv.length ? fromEnv : paths.implicitRoots(cwd, opts.home);
+    return fromEnv.length ? fromEnv : paths.implicitRoots(cwd, opts.home, why);
+  }
+  function say(line) {
+    if (line !== said) log(`catscan-mcp: ${line}\n`);
+    said = line;
   }
 
   for (const [name, tool] of Object.entries(TOOLS)) {
@@ -481,7 +509,7 @@ function build(tool, args, roots, list, maxBytes = paths.MAX_DATA_BYTES) {
       else if (/[/\\]|\.json$/i.test(id)) dp = file(id, "device_profile");
       else {
         // A bare name with no such file in the roots is a typo of an id, said as one.
-        try { dp = file(id, "device_profile"); } catch { dp = null; }
+        try { dp = file(id, "device_profile"); } catch (e) { if (e.code === "ambiguous-path") throw e; dp = null; }
         if (!dp || !fs.existsSync(dp)) throw profiles.unknownProfile(id);
       }
     }

@@ -38,15 +38,20 @@ fs.mkdirSync(path.join(ROOT, "mixed"));
 fs.writeFileSync(path.join(ROOT, "mixed/in.png"), "");
 fs.symlinkSync(path.join(OUT, "x.png"), path.join(ROOT, "mixed/out.png"));
 
-/** A connected client; `roots` (paths) makes the client advertise and answer roots. */
+/**
+ * A connected client; `roots` (paths) makes the client advertise and answer roots. `opts.reply()` answers roots/list
+ * as it is, with the capability `opts.cap` (Cursor's by default); `asked()` counts the requests.
+ */
 async function connect(opts = {}, roots = null) {
   const state = opts.state || tmp();
   const mode = opts.mode || "ok";
   const server = createServer({ cwd: ROOT, env: {}, startServer: () => new Server({ bin: process.execPath, args: [FAKE, mode, state] }), ...opts });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await server.mcp.connect(a);
-  const client = new Client({ name: "t", version: "1" }, { capabilities: roots ? { roots: { listChanged: true } } : {} });
+  const client = new Client({ name: "t", version: "1" }, { capabilities: opts.reply ? { roots: opts.cap || { listChanged: false } } : roots ? { roots: { listChanged: true } } : {} });
   const holder = { roots };
+  let asks = 0;
+  if (opts.reply) client.setRequestHandler(ListRootsRequestSchema, () => { asks++; return opts.reply(); });
   if (roots) client.setRequestHandler(ListRootsRequestSchema, () => ({ roots: holder.roots.map((r) => ({ uri: pathToFileURL(r).href })) }));
   await client.connect(b);
   const call = async (name, args) => {
@@ -55,7 +60,7 @@ async function connect(opts = {}, roots = null) {
   };
   const starts = () => Number(fs.readFileSync(path.join(state, "starts"), "utf8"));
   const requests = () => fs.readFileSync(path.join(state, "requests"), "utf8").split("\n").filter(Boolean).map(JSON.parse);
-  return { client, server, call, starts, requests, holder, state, close: async () => { await client.close(); await server.close(); } };
+  return { client, server, call, starts, requests, holder, state, asked: () => asks, close: async () => { await client.close(); await server.close(); } };
 }
 
 test("containment: ../, absolute outside, symlinks and every file argument return path-outside-root", async (t) => {
@@ -167,6 +172,209 @@ test("roots: MCP roots win over the env, and roots/list_changed refreshes them",
   await new Promise((r) => setImmediate(r));
   assert.equal((await c.call("check_text", { path: "a.png", present: ["a"] })).verdict, "pass");
   assert.equal((await c.call("check_text", { path: path.join(OUT, "x.png"), present: ["a"] })).error.code, "path-outside-root");
+});
+
+test("roots: a bare path, a file:// URI and a bad entry beside a good one (TODO-114)", async (t) => {
+  // Value: protects=catscan works in Cursor, whose roots are bare paths; fails_when=a bare path voids the reply, one bad entry voids the others, or a bare path is percent-decoded; why_new=1.0.5 replied no-roots; seam=log option; no_claim=the Cursor app itself
+  const home = tmp();
+  const dir = (name) => { const d = path.join(home, name); fs.mkdirSync(d); fs.writeFileSync(path.join(d, "a.png"), ""); return d; };
+  const proj = dir("proj");
+  const space = dir("my app");
+  const literal = dir("a%20b");
+  const good = { uri: proj, name: "proj" };
+  for (const [roots, note] of [
+    [[good], ""],
+    [[{ uri: pathToFileURL(proj).href }], ""],
+    [[{ uri: "file://localhost" + proj }], ""],
+    [[{ uri: space }], ""],
+    [[{ uri: pathToFileURL(space).href }], ""],
+    [[{ uri: literal }], ""],
+    [[{ uri: pathToFileURL(literal).href }], ""],
+    [[{ uri: "proj" }, good], /"proj" \(neither a file:\/\/ URI nor an absolute path\)/],
+    [[{ uri: "~/proj" }, { uri: "vscode-remote://ssh/proj" }, good], /vscode-remote.*neither/],
+    [[{ uri: "file://host/proj" }, good], /file:\/\/host\/proj/],
+    [[{ uri: path.join(home, "gone") }, good], /gone" \(not found or not readable\)/],
+    [[{ uri: pathToFileURL(path.join(home, "gone")).href }, good], /gone" \(not found/],
+    [[{ name: "x" }, null, "/", 5, good], /no uri \(neither.*and 1 more/],
+    [[{ uri: proj + "\0" }, good], /not found/],
+  ]) {
+    const said = [];
+    const c = await connect({ cwd: home, home, reply: () => ({ roots }), log: (s) => said.push(s) });
+    const r = await c.call("check_text", { path: "a.png", present: ["a"] });
+    const up = await c.call("check_text", { path: "../outside.png", present: ["a"] });
+    await c.close();
+    assert.equal(r.verdict, "pass", `${JSON.stringify(roots)}: ${JSON.stringify(r)}`);
+    assert.equal(up.error?.code, "path-outside-root", JSON.stringify(roots));
+    assert.equal(said.length, note ? 1 : 0, said.join(""));
+    if (note) assert.match(said[0], note);
+  }
+  // Two roots in one reply, one of each form: the first root holds relative paths.
+  const two = await connect({ cwd: home, home, reply: () => ({ roots: [{ uri: proj }, { uri: pathToFileURL(space).href }] }) });
+  t.after(two.close);
+  assert.equal((await two.call("check_text", { path: path.join(space, "a.png"), present: ["a"] })).verdict, "pass");
+  const miss = await two.call("check_text", { path: "missing.png", present: ["a"] });
+  assert.ok(miss.error.message.includes(path.join(proj, "missing.png")), miss.error.message);
+  // A root the client names is taken as given in both forms, / and the home folder too (TODO-107, TODO-114 D1).
+  for (const uri of ["/", home, pathToFileURL("/").href, pathToFileURL(home).href]) {
+    const c = await connect({ cwd: "/", home, reply: () => ({ roots: [{ uri }] }) });
+    const r = await c.call("check_text", { path: path.join(proj, "a.png"), present: ["a"] });
+    await c.close();
+    assert.equal(r.verdict, "pass", uri);
+  }
+});
+
+test("roots: a root that is a symlink holds its real folder, and a symlink out of it is refused (TODO-114)", async (t) => {
+  // Value: protects=containment for both root forms; fails_when=a client root skips realpath; why_new=new form; seam=fake serve; no_claim=none
+  const alias = path.join(tmp(), "alias");
+  fs.symlinkSync(ROOT, alias);
+  for (const uri of [ROOT, alias, pathToFileURL(alias).href]) {
+    const c = await connect({ cwd: "/", reply: () => ({ roots: [{ uri }] }) });
+    t.after(c.close);
+    assert.equal((await c.call("check_text", { path: "a.png", present: ["a"] })).verdict, "pass", uri);
+    assert.equal((await c.call("check_text", { path: "link.png", present: ["a"] })).error?.code, "path-outside-root", uri);
+  }
+});
+
+test("roots: a relative path in two roots is ambiguous-path; the absolute path and a path in one root work (TODO-114 D9)", async (t) => {
+  // Value: protects=no verdict on another project's file when a client sends several folders; fails_when=the first root wins silently again; why_new=a client may send several open folders; seam=fake serve; no_claim=an image in one root beside a catalog that exists only in another
+  const base = tmp();
+  const dirs = ["a", "b"].map((n) => { const d = path.join(base, n); fs.mkdirSync(path.join(d, "shots"), { recursive: true }); fs.writeFileSync(path.join(d, "shots/x.png"), ""); fs.writeFileSync(path.join(d, "en.json"), "{}"); return d; });
+  fs.writeFileSync(path.join(dirs[1], "only.png"), "");
+  for (const opts of [{ cwd: "/", reply: () => ({ roots: dirs.map((uri) => ({ uri })) }) }, { cwd: "/", env: { CATSCAN_MCP_ROOTS: dirs.join(path.delimiter) } }]) {
+    const c = await connect(opts);
+    t.after(c.close);
+    for (const args of [{ path: "shots/x.png" }, { path: "shots" }, { path: "." }, { path: "only.png", catalog: ["en.json"] }, { path: "only.png", catalog: ["{locale}.json"], locale: "en" }]) {
+      const r = await c.call("check_text", { ...args, present: ["a"] });
+      assert.equal(r.error?.code, "ambiguous-path", `${JSON.stringify(args)}: ${JSON.stringify(r)}`);
+      for (const d of dirs) assert.ok(r.error.message.includes(d), r.error.message);
+      assert.match(r.error.hint, /absolute path/);
+    }
+    assert.equal(fs.existsSync(path.join(c.state, "requests")), false, "nothing reached serve");
+    for (const d of dirs) assert.equal((await c.call("check_text", { path: path.join(d, "shots/x.png"), present: ["a"] })).verdict, "pass");
+    assert.equal((await c.call("check_text", { path: "only.png", present: ["a"] })).verdict, "pass");
+    const cmp = await c.call("compare_to_baseline", { results: "en.json", baseline: "b.json" });
+    assert.equal(cmp.error?.code, "ambiguous-path");
+  }
+  // A bare device profile name is a path like any other.
+  for (const d of dirs) fs.writeFileSync(path.join(d, "prof"), "{}");
+  const fit = await connect({ cwd: "/", reply: () => ({ roots: dirs.map((uri) => ({ uri })) }) });
+  t.after(fit.close);
+  assert.equal((await fit.call("find_fit_issues", { path: "only.png", device_profile: "prof" })).error?.code, "ambiguous-path");
+  // One folder in two spellings (macOS volumes ignore case by default) and the same file through two roots are one file.
+  const upper = path.join(base, "A");
+  if (fs.existsSync(upper)) {
+    const two = await connect({ cwd: "/", reply: () => ({ roots: [{ uri: dirs[0] }, { uri: upper }] }) });
+    t.after(two.close);
+    assert.equal((await two.call("check_text", { path: "shots/x.png", present: ["a"] })).verdict, "pass");
+  }
+  const alias = path.join(base, "alias");
+  fs.mkdirSync(alias);
+  fs.symlinkSync(path.join(dirs[0], "shots"), path.join(alias, "shots"));
+  const same = await connect({ cwd: "/", reply: () => ({ roots: [{ uri: dirs[0] }, { uri: alias }] }) });
+  t.after(same.close);
+  assert.equal((await same.call("check_text", { path: "shots/x.png", present: ["a"] })).verdict, "pass");
+});
+
+test("roots: a client that does not announce changes is asked on every call (TODO-114 D3)", async (t) => {
+  // Value: protects=a closed project is closed to the server; fails_when=the first reply is kept although the client sends no list_changed; why_new=1.0.5 kept it; seam=fake serve; no_claim=none
+  for (const cap of [{ listChanged: false }, {}]) {
+    let uri = OUT;
+    const c = await connect({ cap, reply: () => ({ roots: [{ uri }] }) });
+    t.after(c.close);
+    assert.equal((await c.call("check_text", { path: "x.png", present: ["a"] })).verdict, "pass");
+    uri = ROOT;
+    assert.equal((await c.call("check_text", { path: "a.png", present: ["a"] })).verdict, "pass");
+    assert.equal((await c.call("check_text", { path: path.join(OUT, "x.png"), present: ["a"] })).error?.code, "path-outside-root");
+  }
+  const kept = await connect({ cap: { listChanged: true }, reply: () => ({ roots: [{ uri: ROOT }] }) });
+  t.after(kept.close);
+  for (let i = 0; i < 2; i++) assert.equal((await kept.call("check_text", { path: "a.png", present: ["a"] })).verdict, "pass");
+  assert.equal(kept.asked(), 1, "a client that announces changes is asked once");
+});
+
+test("roots: an empty, unusable or failed reply says so in no-roots and falls back to the env and a project cwd (TODO-114)", async (t) => {
+  // Value: protects=the cause reaches the user; fails_when=the failure is swallowed, kept, or opens the home folder; why_new=1.0.5 said "sent no roots" for a refused reply; seam=log option; no_claim=none
+  const home = tmp();
+  const proj = path.join(home, "proj");
+  fs.mkdirSync(proj);
+  fs.writeFileSync(path.join(proj, "a.png"), "");
+  let boom = true;
+  for (const [reply, message, said, cap] of [
+    [() => ({ roots: [] }), /the client sent no workspace roots, CATSCAN_MCP_ROOTS is unset/, null],
+    [() => ({ roots: [{ uri: "proj" }, { uri: "x://y" }] }), /no usable workspace root: "proj" \(neither.*"x:\/\/y" \(neither/, /ignored workspace roots/],
+    [() => ({ roots: [{ uri: "proj" }] }), /no usable workspace root: "proj"/, /ignored workspace roots/, { listChanged: true }],
+    [() => ({ roots: [{ uri: "x".repeat(5000) }] }), /^.{0,700}$/, /ignored workspace roots/],
+    [() => { throw new Error("boom\nline"); }, /roots\/list reply failed \(.*boom line/, /reply failed/],
+    [() => ({ folders: [] }), /roots\/list reply failed/, /reply failed/],
+  ]) {
+    const lines = [];
+    const c = await connect({ cwd: home, home, reply, cap, log: (s) => lines.push(s) });
+    for (let i = 0; i < 2; i++) {
+      const r = await c.call("check_text", { path: "proj/a.png", present: ["a"] });
+      assert.equal(r.error?.code, "no-roots", JSON.stringify(r));
+      assert.match(r.error.message, message);
+      assert.match(r.error.hint, /^open a project folder in the client, or set CATSCAN_MCP_ROOTS/);
+    }
+    await c.close();
+    assert.equal(lines.length, said ? 1 : 0, `one line per text: ${lines.join("")}`);
+    if (said) assert.match(lines[0], said);
+    for (const fallback of [{ cwd: "/", env: { CATSCAN_MCP_ROOTS: proj } }, { cwd: proj }]) {
+      const f = await connect({ home, reply, log: () => {}, ...fallback });
+      const r = await f.call("check_text", { path: "a.png", present: ["a"] });
+      await f.close();
+      assert.equal(r.verdict, "pass", JSON.stringify(r));
+    }
+  }
+  // A failed reply is asked for again, also for a client that announces changes.
+  const c = await connect({ cwd: home, home, cap: { listChanged: true }, log: () => {}, reply: () => { if (boom) throw new Error("boom"); return { roots: [{ uri: proj }] }; } });
+  t.after(c.close);
+  assert.equal((await c.call("check_text", { path: "a.png", present: ["a"] })).error?.code, "no-roots");
+  boom = false;
+  assert.equal((await c.call("check_text", { path: "a.png", present: ["a"] })).verdict, "pass");
+  // After a good answer a failed one is an error, whatever the env or the cwd would allow; the next good one works.
+  for (const fallback of [{ cwd: "/", env: { CATSCAN_MCP_ROOTS: OUT } }, { cwd: OUT }]) {
+    let fail = false;
+    const f = await connect({ home, log: () => {}, reply: () => { if (fail) throw new Error("boom"); return { roots: [{ uri: proj }] }; }, ...fallback });
+    t.after(f.close);
+    assert.equal((await f.call("check_text", { path: "a.png", present: ["a"] })).verdict, "pass");
+    fail = true;
+    const r = await f.call("check_text", { path: path.join(OUT, "x.png"), present: ["a"] });
+    assert.equal(r.error?.code, "no-roots", JSON.stringify(r));
+    assert.match(r.error.message, /reply failed \(.*boom.*gave before/);
+    assert.equal(r.error.hint, "retry the call once; if it fails again, restart the catscan MCP server");
+    fail = false;
+    assert.equal((await f.call("check_text", { path: "a.png", present: ["a"] })).verdict, "pass");
+  }
+  // So is one with no usable entry; an empty list is an answer and falls back.
+  const gone = path.join(home, "gone");
+  fs.mkdirSync(gone);
+  fs.writeFileSync(path.join(gone, "a.png"), "");
+  let list = [{ uri: gone }];
+  const g = await connect({ home, cwd: OUT, env: { CATSCAN_MCP_ROOTS: proj }, log: () => {}, reply: () => ({ roots: list }) });
+  t.after(g.close);
+  assert.equal((await g.call("check_text", { path: "a.png", present: ["a"] })).verdict, "pass");
+  fs.renameSync(gone, gone + "2");
+  const lost = await g.call("check_text", { path: "a.png", present: ["a"] });
+  assert.equal(lost.error?.code, "no-roots", JSON.stringify(lost));
+  assert.match(lost.error.message, /no usable workspace root.*gone.*gave before/);
+  list = [];
+  assert.equal((await g.call("check_text", { path: "a.png", present: ["a"] })).verdict, "pass");
+  // A client that announces changes is asked again after an unusable reply: the folder comes back without a notification.
+  const back = path.join(home, "back");
+  fs.mkdirSync(back);
+  fs.writeFileSync(path.join(back, "a.png"), "");
+  const l = await connect({ cwd: home, home, cap: { listChanged: true }, log: () => {}, reply: () => ({ roots: [{ uri: back }] }) });
+  t.after(l.close);
+  assert.equal((await l.call("check_text", { path: "a.png", present: ["a"] })).verdict, "pass");
+  fs.renameSync(back, back + "2");
+  await l.client.sendRootsListChanged();
+  await new Promise((r) => setImmediate(r));
+  assert.equal((await l.call("check_text", { path: "a.png", present: ["a"] })).error?.code, "no-roots");
+  fs.renameSync(back + "2", back);
+  assert.equal((await l.call("check_text", { path: "a.png", present: ["a"] })).verdict, "pass");
+  const none = await connect({ cwd: home, home });
+  assert.match((await none.call("check_text", { path: "a.png", present: ["a"] })).error.message, /the client does not send workspace roots/);
+  await none.close();
 });
 
 test("compaction: metadata dropped, confidences above 0.95 dropped, boxes rounded, line kept only when it differs", () => {

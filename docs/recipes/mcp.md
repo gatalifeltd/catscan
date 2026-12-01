@@ -44,7 +44,7 @@ replies `unsupported-platform`.
 ### One install: the plugin or extension
 
 The `catscan` plugin (Claude Code and Codex; Cursor when its Marketplace lists it) and the Gemini CLI extension start the server
-`npx -y @catscan/mcp@1.0.5` themselves and add the skills or the screen-check text. The server's version follows the
+`npx -y @catscan/mcp@1.0.6` themselves and add the skills or the screen-check text. The server's version follows the
 plugin: update the plugin when you move the project's other catscan packages ([Upgrade](upgrade.md)).
 
 | Agent | Install | Check that it works |
@@ -77,14 +77,14 @@ Pin the server to the version of your other catscan packages. npm installs the c
 **Claude Code:**
 
 ```bash
-claude mcp add catscan -- npx -y @catscan/mcp@1.0.5
+claude mcp add catscan -- npx -y @catscan/mcp@1.0.6
 ```
 
-**Cursor:** [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=catscan&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjYXRzY2FuL21jcEAxLjAuNSJdfQ==), or
+**Cursor:** [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=catscan&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjYXRzY2FuL21jcEAxLjAuNiJdfQ==), or
 `.cursor/mcp.json` in the project:
 
 ```json
-{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.5"] } } }
+{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.6"] } } }
 ```
 
 **Codex**, `~/.codex/config.toml`:
@@ -92,16 +92,16 @@ claude mcp add catscan -- npx -y @catscan/mcp@1.0.5
 ```toml
 [mcp_servers.catscan]
 command = "npx"
-args = ["-y", "@catscan/mcp@1.0.5"]
+args = ["-y", "@catscan/mcp@1.0.6"]
 ```
 
 **Gemini CLI**, `~/.gemini/settings.json`: the same `mcpServers` block as for Cursor.
 
-**VS Code** (GitHub Copilot agent mode): [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.5%2522%255D%257D), [Install in VS Code Insiders](https://vscode.dev/redirect?url=vscode-insiders%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.5%2522%255D%257D),
+**VS Code** (GitHub Copilot agent mode): [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.6%2522%255D%257D), [Install in VS Code Insiders](https://vscode.dev/redirect?url=vscode-insiders%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.6%2522%255D%257D),
 or `.vscode/mcp.json` in the project:
 
 ```json
-{ "servers": { "catscan": { "type": "stdio", "command": "npx", "args": ["-y", "@catscan/mcp@1.0.5"] } } }
+{ "servers": { "catscan": { "type": "stdio", "command": "npx", "args": ["-y", "@catscan/mcp@1.0.6"] } } }
 ```
 
 An unpinned `npx -y @catscan/mcp` runs whatever npm has that day, which can differ from the CLI your tests run.
@@ -115,13 +115,13 @@ Each block starts the same server. Paste it into the file named, then restart th
 **Cline:** MCP Servers, Configure MCP Servers opens `cline_mcp_settings.json`:
 
 ```json
-{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.5"], "disabled": false } } }
+{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.6"], "disabled": false } } }
 ```
 
 **Roo Code:** Edit Project MCP opens `.roo/mcp.json` in the project (Edit Global MCP for every project):
 
 ```json
-{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.5"], "timeout": 300 } } }
+{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.6"], "timeout": 300 } } }
 ```
 
 **Goose**, `~/.config/goose/config.yaml`:
@@ -132,18 +132,18 @@ extensions:
     name: catscan
     type: stdio
     cmd: npx
-    args: ["-y", "@catscan/mcp@1.0.5"]
+    args: ["-y", "@catscan/mcp@1.0.6"]
     enabled: true
     timeout: 300
 ```
 
 **OpenCode**, `opencode.json` in the project (or `~/.config/opencode/opencode.json`), or run
-`opencode mcp add catscan -- npx -y @catscan/mcp@1.0.5`:
+`opencode mcp add catscan -- npx -y @catscan/mcp@1.0.6`:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "mcp": { "servers": { "catscan": { "type": "local", "command": ["npx", "-y", "@catscan/mcp@1.0.5"] } } }
+  "mcp": { "servers": { "catscan": { "type": "local", "command": ["npx", "-y", "@catscan/mcp@1.0.6"] } } }
 }
 ```
 
@@ -156,7 +156,7 @@ schema: v1
 mcpServers:
   - name: catscan
     command: npx
-    args: ["-y", "@catscan/mcp@1.0.5"]
+    args: ["-y", "@catscan/mcp@1.0.6"]
 ```
 
 These agents read no skills from the plugin: paste the [`AGENTS.md` snippet](../../examples/agents/AGENTS.md.snippet)
@@ -168,7 +168,7 @@ Ask: `Does screenshots/login.png show "Sign in"? Call the catscan check_text too
 names `check_text` and a verdict. If the agent runs the `catscan` command instead, its MCP server is not connected:
 
 - Node 22 or later must be on the PATH the agent starts servers with: `node -v` in a terminal.
-- Run `npx -y @catscan/mcp@1.0.5` once in a terminal: it downloads the server, then waits silently for a client
+- Run `npx -y @catscan/mcp@1.0.6` once in a terminal: it downloads the server, then waits silently for a client
   (stop it with Ctrl-C). An error there is the error the agent hit.
 - Restart the agent after installing a plugin or changing its MCP config.
 - The agent must run on the Mac that holds the screenshots; a cloud agent cannot reach them.
@@ -229,11 +229,25 @@ Measured effect: [`docs/BENCHMARKS.md`](../BENCHMARKS.md#agent-instruction-files
 
 ## Paths and roots
 
-- Allowed roots are the client's workspace roots when it sends them, else `CATSCAN_MCP_ROOTS`, else the server's
-  working directory, which depends on the client (usually the project folder for Claude Code, Cursor and Codex).
-  Relative paths resolve against them. The working directory is never used when it is `/`, your home folder or a
-  folder above it: every call then replies `no-roots`. For a client that sends no roots and starts servers there,
-  set `CATSCAN_MCP_ROOTS` in the server's `env` and restart the server.
+- Allowed roots are the client's workspace roots when it sends any (`file://` URIs, or absolute paths as Cursor sends
+  them), else `CATSCAN_MCP_ROOTS`, else the server's working directory. Relative paths resolve against them.
+- A relative path that exists in two or more roots is `ambiguous-path`: pass the absolute path. With
+  several folders open in the client an absolute path is the safe choice.
+- An entry that is neither form, or that names no folder on this Mac, is ignored and named on the server's stderr; the
+  others still count. A client that does not announce changes to its roots is asked for them on every call; when it
+  gave roots before and then fails to answer, or sends only entries catscan cannot use, that call is `no-roots`: retry it
+  once.
+- The working directory depends on the client. It is never used when it is `/`, your home folder or a folder above it:
+  when nothing else gives a root, every call then replies `no-roots`. In these versions:
+
+  | Client | Sends workspace roots | Starts the server in |
+  | --- | --- | --- |
+  | Claude Code 2.1.126 | yes | the project folder |
+  | Codex 0.171.0 (`codex exec`) | no | the folder Codex runs in |
+  | Cursor 3.32.24, the plugin | yes | your home folder |
+
+- For a client that sends no roots and starts servers in such a folder, set `CATSCAN_MCP_ROOTS` in the server's `env`
+  and restart the server.
 - Every path argument must lie inside an allowed root, symlinks included; anything else is `path-outside-root`. To
   allow another folder, add it to the client's workspace, or, for a client that sends no roots, set `CATSCAN_MCP_ROOTS` (absolute paths joined by `:`)
   in the server's `env`: `"env": { "CATSCAN_MCP_ROOTS": "/Users/me/app:/Users/me/shots" }`.
@@ -246,7 +260,8 @@ Errors are normal replies with `verdict: "error"` (or `"needs-reader"` for a lan
 | Code | Next step |
 | --- | --- |
 | `input-not-found`, `path-outside-root` | the message names the tried path and the allowed roots |
-| `no-roots` | the client sent no roots and the server started in `/`, the home folder or a folder above it: set `CATSCAN_MCP_ROOTS` in the server's `env` and restart the server |
+| `no-roots` | the client gave no root (the message says why) and the server started in `/`, the home folder or a folder above it: open a project folder in the client, or set `CATSCAN_MCP_ROOTS` in the server's `env` and restart the server. When the hint says so, retry the call once; if it fails again, restart the MCP server |
+| `ambiguous-path` | a relative path exists in two or more allowed roots (the message names them): pass the absolute path |
 | `input-too-large` | a data file (results, baseline, known, expect, catalog, boxes, prices, device profile) is over 64 MB; run that step with the catscan CLI |
 | `unsupported-input` | pass an image (PNG, JPEG, HEIC), a video (MP4, MOV) for `check_video`, or a folder; a data file must be a regular file, not a FIFO or device |
 | `binary-not-found` | the package `@catscan/cli-darwin-arm64` is missing or incomplete: reinstall `@catscan/mcp`, or set `CATSCAN_CORE_BINARY` in the server's `env` |

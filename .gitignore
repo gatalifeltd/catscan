@@ -5,6 +5,8 @@ node_modules/
 *.png
 # The README screenshot of the report, made from the synthetic benchmark images (spec 18): nothing proprietary.
 !docs/img/report.png
+# The plugin's icon for the plugin portal: the owner's logo.
+!plugins/catscan/.claude-plugin/icon.png
 *.jpg
 *.mp4
 # The README demo video, rendered from a synthetic page (scripts/lab/demo/): nothing proprietary.

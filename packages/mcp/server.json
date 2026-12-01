@@ -5,12 +5,12 @@
   "description": "Apple silicon Macs: coding agents check the text in screenshots and recordings, not the image.",
   "repository": { "url": "https://github.com/gatalifeltd/catscan", "source": "github", "subfolder": "packages/mcp" },
   "websiteUrl": "https://github.com/gatalifeltd/catscan/blob/main/docs/recipes/mcp.md",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@catscan/mcp",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "runtimeHint": "npx",
       "transport": { "type": "stdio" }
     }
