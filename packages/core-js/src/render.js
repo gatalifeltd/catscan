@@ -7,6 +7,20 @@ const scale = require("./scale");
 
 const EXIT = { pass: 0, fail: 1, usage: 2, unsupported: 3, "needs-reader": 3, error: 4, internal: 5 };
 
+/** TODO-117 "Text" (D15, D19): the two parts, then the fix the separator in the element text points to. */
+function unitSplitHint(f) {
+  // A sign before its amount (`$` / `4.99`): the line shows the sign at the end of the upper row.
+  const [a, b] = f.split === "currency" && f.line.includes(`${f.unit} / ${f.number}`) ? [f.unit, f.number] : [f.number, f.unit];
+  const hint = {
+    space: "join them with a no-break space (U+00A0, or U+202F where the locale uses a narrow one)",
+    nbsp: "the string has a no-break space here, so the renderer ignored it",
+    nnbsp: "the string has a no-break space here, so the renderer ignored it",
+    thin: "a thin space (U+2009) allows a break; use U+202F",
+    none: `the renderer broke inside "${a}${b}"; it breaks between letters there (word-break or a narrow box), widen the element or let it break between words`,
+  }[f.separator] ?? "join them with a no-break space where the string or formatter puts a space";
+  return `${a} and ${b} on different rows; ${hint}`;
+}
+
 /** An envelope that failed for catscan's own reasons, not the input's: exit 5 (TODO-003 D9). Shared by every serve consumer. */
 function isInternal(env) {
   return env.error?.code === "vision-languages-failed";
@@ -143,6 +157,7 @@ function findingDetail(f) {
     return `  truncated (${f.reason}) ${q(f.line)}${at}${el}${f.expected !== null ? `, expected ${q(f.expected)}` : ""}`;
   }
   if (f.kind === "low-contrast" || f.kind === "busy-background") return require("./contrast").detail(f, at); // TODO-054
+  if (f.kind === "fit" && f.reason === "unit-split") return `  fit (unit-split) ${q(f.line)} in [${f.element?.id ?? "element"}]${at}: ${unitSplitHint(f)}`;
   if (f.kind === "fit" && (f.reason === "wrapped" || f.reason === "orphan")) {
     // TODO-074 "Rule": the rows joined by " / ", the element, and the evidence that the element meant one row.
     const el = ` in [${f.element?.id ?? "element"}]`;

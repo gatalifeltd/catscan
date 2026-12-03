@@ -1353,7 +1353,7 @@ test('surfaces.md proposes Maestro boxes and the Playwright save-folder step', (
   assert.match(pw, /has the `saveDir` option/);
   assert.match(pw, /CATSCAN_SAVE_DIR=test-results\/catscan/);
   assert.match(pw, /formats test-results\/catscan\n/);
-  assert.match(pw, /fit test-results\/catscan --boxes test-results\/catscan --reasons wrapped\n/);
+  assert.match(pw, /fit test-results\/catscan --boxes test-results\/catscan --reasons wrapped,unit-split\n/);
   assert.match(pw, /contrast test-results\/catscan --boxes test-results\/catscan --experimental\n/);
 });
 
@@ -1757,16 +1757,24 @@ test('every stack of the start page and section of the capture guide has a produ
 test('stacks.md carries the capture facts and the page script is core-js\'s (TODO-113 T2)', () => {
   const s = ref('stacks.md').replace(/\s+/g, ' ');
   const guide = doc('docs/truncation-capture.md');
-  for (const fact of ["driver.execute('mobile: source', { format: 'description' })", "replace(/<(\\/?)(?!hierarchy\\b|\\?)[\\w.$]+/g, '<$1node')"]) {
+  for (const fact of ["writeFileSync(`${dir}/settings.${driver.isIOS ? 'xcui' : 'uia'}.xml`, await driver.getPageSource())", "driver.execute('mobile: source', { format: 'description' })"]) {
     assert.ok(s.includes(fact) && guide.includes(fact), fact);
   }
+  // TODO-116 D2: the recipes carry the same capture code as the guide (and, for Appium, the skill).
+  const appium = doc('docs/recipes/appium.md'), xcuitest = doc('docs/recipes/xcuitest.md');
+  for (const fact of ["writeFileSync(`${dir}/settings.${driver.isIOS ? 'xcui' : 'uia'}.xml`, await driver.getPageSource())", 'boxes uiautomator "$f" --image', "driver.execute('mobile: source', { format: 'description' })"]) {
+    assert.ok(appium.includes(fact) && guide.includes(fact), fact);
+  }
+  for (const fact of ['try app.debugDescription.write(to: base.appendingPathExtension("xcui.txt"), atomically: true, encoding: .utf8)', 'TEST_RUNNER_CATSCAN_CAPTURE_DIR="$PWD/shots/']) {
+    assert.ok(xcuitest.includes(fact) && guide.includes(fact), fact);
+  }
   for (const fact of ['Never run `adb shell uiautomator dump` while the session is open', "capture: 'viewport'", 'driver.executeScript(collect)', 'browser.execute(collect)',
-    'win.eval(`(${collect})()`)', 'boxes uiautomator "$f" --image', 'dump-no-text', '--use-angle=metal', 'were not run', 'One locale\'s strings', 'A release candidate']) assert.ok(s.includes(fact), fact);
+    'win.eval(`(${collect})()`)', 'boxes uiautomator "$f" --image', 'invalid-dump', '--use-angle=metal', 'were not run', 'One locale\'s strings', 'A release candidate']) assert.ok(s.includes(fact), fact);
   // Each block that writes into shots/ makes the folder first.
-  const blocks = ref('stacks.md').match(/```js\n[\s\S]*?```/g).filter((b) => b.includes("'shots/"));
-  assert.equal(blocks.length, 4);
+  const blocks = ref('stacks.md').match(/```js\n[\s\S]*?```/g).filter((b) => /['`]shots\//.test(b));
+  assert.equal(blocks.length, 3);
   for (const b of blocks) assert.match(b, /import \{ mkdirSync, writeFileSync \}|\{ mkdirSync, writeFileSync \} = require/);
-  for (const b of blocks) assert.ok(b.indexOf("mkdirSync('shots/de'") > 0, b);
+  for (const b of blocks) assert.ok(/mkdirSync\(('shots\/de'|dir)/.test(b) && b.search(/mkdirSync\(/) < b.search(/\.(?:saveScreenshot|screenshot|takeScreenshot)\(|writeFileSync\(/), b);
   for (const row of doc('docs/recipes/ci.md').split('| What changed | Locales to capture |\n| --- | --- |\n')[1].split('\n\n')[0].split('\n')) assert.ok(s.includes(row.split(' | ')[0]), row);
   const { collect } = createRequire(import.meta.url)(join(scripts, 'collect.cjs'));
   const core = createRequire(import.meta.url)('../../packages/core-js/src/boxes/playwright-page.js');

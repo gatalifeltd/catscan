@@ -71,7 +71,7 @@ public struct ElementRows: Encodable, Equatable {
 }
 
 public enum Wrapping {
-    public static let reasons = ["wrapped", "orphan"]
+    public static let reasons = ["wrapped", "orphan", "unit-split"]
     /// Rule order: the first that applies is the finding's `evidence`.
     public static let evidence = ["declared", "base", "control"]
 
@@ -98,7 +98,7 @@ public enum Wrapping {
     /// Lines grouped into rows: two lines are one row when they overlap vertically by half the smaller height. Rows
     /// with no letter or digit are dropped, except ja/zh/yue closing punctuation (the D6 kinsoku orphan); rows run top
     /// to bottom, lines in a row in reading order.
-    static func rows(_ lines: [RecognizedLine], rtl: Bool, locale: String = "en") -> [Row] {
+    static func rows(_ lines: [RecognizedLine], rtl: Bool, locale: String = "en", keepSigns: Bool = false) -> [Row] {
         var groups: [[RecognizedLine]] = []
         var rects: [CGRect] = []
         for l in lines.sorted(by: { $0.rect.minY < $1.rect.minY }) {
@@ -113,23 +113,24 @@ public enum Wrapping {
         return zip(groups, rects).compactMap { g, r in
             let ordered = g.sorted { rtl ? $0.rect.maxX > $1.rect.maxX : $0.rect.minX < $1.rect.minX }
             let text = ordered.map(\.text).joined(separator: " ")
-            return letterOrDigit(text) || closingOnly(text, locale: locale) ? Row(lines: ordered, rect: r, text: text) : nil
+            return letterOrDigit(text) || closingOnly(text, locale: locale) || (keepSigns && UnitSplit.signOnly(text)) ? Row(lines: ordered, rect: r, text: text) : nil
         }.sorted { $0.rect.minY < $1.rect.minY }
     }
 
     /// "Lines of an element" (TODO-044 D1) and "Own text only" (D4): the spec 06 owner over elements with text, and
     /// only elements whose rows join to their normalized `text`.
-    static func judge(_ elements: [TruncationJob.Element], lines: [RecognizedLine], locale: String) -> [Judged] {
+    /// `keepSigns`: TODO-117 D11, sign-only lines and rows count (for `unit-split` only).
+    static func judge(_ elements: [TruncationJob.Element], lines: [RecognizedLine], locale: String, keepSigns: Bool = false) -> [Judged] {
         let texted = elements.map { e -> TruncationJob.Element in
             (e.text ?? "").contains(where: { !$0.isWhitespace }) ? e : TruncationJob.Element(id: nil, rect: .null)
         }
         var owned: [Int: [RecognizedLine]] = [:]
-        for l in lines where letterOrDigit(l.text) || closingOnly(l.text, locale: locale) {
+        for l in lines where letterOrDigit(l.text) || closingOnly(l.text, locale: locale) || (keepSigns && UnitSplit.signOnly(l.text)) {
             if let i = Truncation.assign(l.rect, texted) { owned[i, default: []].append(l) }
         }
         let rtl = TextMatch.isRightToLeft(locale)
         return owned.keys.sorted().compactMap { i in
-            let rs = rows(owned[i]!, rtl: rtl, locale: locale)
+            let rs = rows(owned[i]!, rtl: rtl, locale: locale, keepSigns: keepSigns)
             guard !rs.isEmpty, let t = elements[i].text else { return nil }
             let joined = squash(rs.map(\.text).joined(separator: " "), locale: locale)
             return !joined.isEmpty && joined == squash(t, locale: locale) ? Judged(index: i, rows: rs) : nil
@@ -245,8 +246,8 @@ public enum Wrapping {
         var out = Outcome()
         let w = job.wrap
         let want = { (r: String) in job.reasons.contains(r) }
-        guard let elements = job.boxes?.elements, want("wrapped") || want("orphan") || w.elementRows else { return out }
-        let judged = judge(elements, lines: lines, locale: locale)
+        guard let elements = job.boxes?.elements, want("wrapped") || want("orphan") || want("unit-split") || w.elementRows else { return out }
+        let judged = want("wrapped") || want("orphan") || w.elementRows ? judge(elements, lines: lines, locale: locale) : []
         if w.elementRows {
             out.elementRows = judged.map { j in
                 ElementRows(id: elements[j.index].id, text: elements[j.index].text, rows: j.rows.count, orphan: oneWordLast(j.rows, locale: locale))
@@ -295,6 +296,13 @@ public enum Wrapping {
                 var f = finding("orphan")
                 f.orphan = word
                 out.findings.append(f)
+            }
+        }
+        if want("unit-split") { // TODO-117: any row count; sign-only rows kept (D11)
+            for j in judge(elements, lines: lines, locale: locale, keepSigns: true) {
+                let e = elements[j.index]
+                guard j.rows.count >= 2, !e.offscreen, !allowed(e) else { continue }
+                out.findings += UnitSplit.findings(j.rows, element: e, locale: locale)
             }
         }
         return out

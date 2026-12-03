@@ -17,7 +17,8 @@ each screen with its one-row reference ([cli.md](./cli.md#wrapped-labels-and-one
 ## A cut label the accessibility tree calls complete
 
 A test that asserts on a label's text cannot see an ellipsis: the accessibility tree and the DOM hold the
-string the app set, not the part that was drawn. Save the screenshot and the element dump together
+string the app set, not the part that was drawn. The [XCUITest](recipes/xcuitest.md) and [Appium](recipes/appium.md)
+recipes add this check to an existing suite. Save the screenshot and the element dump together
 ([XCUITest](#xcuitest-ios-apps), [Android](#android-uiautomator-or-espresso),
 [Appium](#appium-ios-and-android), [Maestro](#maestro), [Playwright](#playwright-web)), convert the dump, and run `truncated` with it:
 
@@ -47,7 +48,8 @@ shots/
 | Source | Dump file | Units |
 | --- | --- | --- |
 | XCUITest | `<screen>.xcui.txt` | points |
-| Android (UiAutomator or Espresso) | `<screen>.uia.xml` | pixels |
+| Appium, iOS (XCUITest driver) | `<screen>.xcui.xml` | points |
+| Android (UiAutomator or Espresso), Appium on Android | `<screen>.uia.xml` | pixels |
 | Maestro | `<screen>.maestro.json` | points (iOS) or pixels (Android) |
 | Playwright | `<screen>.pw.json` | CSS pixels |
 | Anything else (game engine UI) | `<screen>.boxes.json` | normalized, the `--boxes` format |
@@ -105,34 +107,39 @@ pixels, so the converter needs the screenshot (`--image`) to normalize it.
 ## Appium (iOS and Android)
 
 Start the session in the locale under test (`appium:language` and `appium:locale` capabilities). Once the screen has
-settled (longer after a rotation), save the screenshot and the element dump. With WebdriverIO on iOS (XCUITest
-driver), where the `description` format is the dump catscan reads and the default page source XML is not:
+settled (longer after a rotation), save the screenshot and the page source as the driver returns it: the XCUITest
+driver's XML on iOS, the UiAutomator2 driver's XML on Android. With WebdriverIO, one block serves both platforms and
+keeps them in separate folders:
 
 ```js
 import { mkdirSync, writeFileSync } from 'node:fs'
 
-mkdirSync('shots/de', { recursive: true })
-await driver.saveScreenshot('shots/de/settings.png')
-const dump = await driver.execute('mobile: source', { format: 'description' })
-writeFileSync('shots/de/settings.xcui.txt', dump)
+const dir = `shots/${driver.isIOS ? 'ios' : 'android'}/de`
+mkdirSync(dir, { recursive: true })
+await driver.saveScreenshot(`${dir}/settings.png`)
+writeFileSync(`${dir}/settings.${driver.isIOS ? 'xcui' : 'uia'}.xml`, await driver.getPageSource())
 ```
 
-On Android (UiAutomator2 driver) the page source names its tags after view classes and catscan reads `node` tags:
+Convert each platform's folder, then check it:
 
-```js
-import { mkdirSync, writeFileSync } from 'node:fs'
-
-mkdirSync('shots/de', { recursive: true })
-await driver.saveScreenshot('shots/de/settings.png')
-const dump = (await driver.getPageSource()).replace(/<(\/?)(?!hierarchy\b|\?)[\w.$]+/g, '<$1node')
-writeFileSync('shots/de/settings.uia.xml', dump)
+```bash
+for f in shots/ios/de/*.xcui.xml; do catscan boxes xcuitest "$f" > "${f%.xcui.xml}.boxes.json" || break; done
+for f in shots/android/de/*.uia.xml; do catscan boxes uiautomator "$f" --image "${f%.uia.xml}.png" > "${f%.uia.xml}.boxes.json" || break; done
 ```
 
-Convert them as in [Convert the dumps](#convert-the-dumps): `.xcui.txt` with `catscan boxes xcuitest`, `.uia.xml`
-with `catscan boxes uiautomator --image`. On Android, a `dump-no-text` warning means the tags were not renamed; do
-not run `adb shell uiautomator dump` while the Appium session is open, it fails. Run on 2026-11-30 with
-Appium 4.0.2, XCUITest driver 13.8.5 (iOS 27.2 simulator), UiAutomator2 driver 10.4.1 (Android 16 emulator) and
-WebdriverIO 10.2.0 on a SwiftUI and a Kotlin Compose app; real devices and other view kits were not tried.
+Keep only the loop of each platform the suite runs. When the loops end with no `invalid-dump`, check:
+
+```bash
+catscan truncated shots --locale de --boxes shots
+```
+
+The [Appium recipe](recipes/appium.md) runs the whole flow, from
+the test to the finding in CI. Other clients make the same two calls: `driver.save_screenshot(path)` and
+`driver.page_source` in Python, `getScreenshotAs` and `getPageSource()` in Java. Do not run `adb shell uiautomator dump` while the Appium session is
+open, it fails. An element whose accessibility identifier equals its label gets no `id` from the XML page source (the
+driver reports one `name` for both); where an `--allow` entry needs that id, save
+`driver.execute('mobile: source', { format: 'description' })` as `<screen>.xcui.txt` instead, which catscan also reads.
+Dumps saved with the tag rename older versions of this guide used still convert.
 
 ## Maestro
 
@@ -237,9 +244,14 @@ they need the screenshot (`--image`); iOS dumps do not:
 
 ```bash
 for f in shots/de/*.xcui.txt; do catscan boxes xcuitest "$f" > "${f%.xcui.txt}.boxes.json"; done
+for f in shots/de/*.xcui.xml; do catscan boxes xcuitest "$f" > "${f%.xcui.xml}.boxes.json"; done
 for f in shots/de/*.uia.xml; do catscan boxes uiautomator "$f" --image "${f%.uia.xml}.png" > "${f%.uia.xml}.boxes.json"; done
 for f in shots/de/*.pw.json; do catscan boxes playwright "$f" > "${f%.pw.json}.boxes.json"; done
 ```
+
+A dump catscan cannot read stops `catscan boxes` with `invalid-dump` and exit 2, naming the fix (for example the other
+platform's source, or a dump taken before the screen loaded). In a CI script, run the loops under `set -e` so the first
+failed conversion stops the job; an empty sidecar left behind by one also stops the check that reads it.
 
 Maestro dumps convert with `catscan boxes maestro`; add `--image` for Android dumps, which are in pixels.
 

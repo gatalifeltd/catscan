@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?><AppiumAUT><XCUIElementTypeApplication type="XCUIElementTypeApplication" name="Shop" label="Shop" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0">
+  <XCUIElementTypeWindow type="XCUIElementTypeWindow" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0">
+    <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0">
+      <XCUIElementTypeNavigationBar type="XCUIElementTypeNavigationBar" name="Einstellungen" enabled="true" visible="true" accessible="false" x="0" y="59" width="393" height="44" index="0">
+        <XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Einstellungen" name="Einstellungen" label="Einstellungen" enabled="true" visible="true" accessible="true" x="140.5" y="70" width="112" height="22" index="0"/>
+      </XCUIElementTypeNavigationBar>
+      <XCUIElementTypeButton type="XCUIElementTypeButton" name="continue" label="Mit E-Mail fortfahren, Taste" enabled="true" visible="true" accessible="true" x="16" y="760" width="361" height="50" index="1"/>
+      <XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Angebot der Woche" name="Angebot der Woche" label="Angebot der Woche" enabled="true" visible="false" accessible="true" x="-40" y="300" width="120" height="20" index="2"/>
+      <XCUIElementTypeTextField type="XCUIElementTypeTextField" value="anna@example.com" name="email" label="" placeholderValue="E-Mail" enabled="true" visible="true" accessible="true" x="16" y="400" width="361" height="34" index="3"/>
+      <XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Anna&apos;s Konto" name="Anna&apos;s Konto" label="Anna&apos;s Konto" enabled="true" visible="true" accessible="true" x="16" y="450" width="200" height="20" index="4"/>
+    </XCUIElementTypeOther>
+  </XCUIElementTypeWindow>
+</XCUIElementTypeApplication></AppiumAUT>

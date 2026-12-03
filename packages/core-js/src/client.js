@@ -4,7 +4,7 @@
 // Binary launcher and `serve` client, shared by cli, mcp and playwright (spec 00).
 const { spawn, spawnSync, execFileSync } = require("child_process");
 
-const PROTOCOL = 23; // 2: catalog checks and inventory (spec 02); 3: untranslated (spec 17); 4: video (spec 07); 5: truncated (spec 06); 6: thumbnail (spec 18); 7: overlap (spec 12); 8: truncated overflow (TODO-036); 9: text_record (TODO-038); 10: pseudo (TODO-039); 11: overlap boxes and allow (TODO-046); 12: overlap occlusion, boxes panel and scrolls (TODO-049); 13: wrong_language (TODO-036 T2); 14: formats (TODO-036 T3); 15: uncatalogued (TODO-036 T4); 16: overlap stacked (TODO-067); 17: glyphs (TODO-036 T5); 18: fit (TODO-073); 19: fit orientation portrait-upside-down (TODO-073 D39); 20: fit wrapped and orphan (TODO-074); 21: contrast (TODO-054); 23: overlap geometry, stacked default-on (TODO-067 D17)
+const PROTOCOL = 24; // 2: catalog checks and inventory (spec 02); 3: untranslated (spec 17); 4: video (spec 07); 5: truncated (spec 06); 6: thumbnail (spec 18); 7: overlap (spec 12); 8: truncated overflow (TODO-036); 9: text_record (TODO-038); 10: pseudo (TODO-039); 11: overlap boxes and allow (TODO-046); 12: overlap occlusion, boxes panel and scrolls (TODO-049); 13: wrong_language (TODO-036 T2); 14: formats (TODO-036 T3); 15: uncatalogued (TODO-036 T4); 16: overlap stacked (TODO-067); 17: glyphs (TODO-036 T5); 18: fit (TODO-073); 19: fit orientation portrait-upside-down (TODO-073 D39); 20: fit wrapped and orphan (TODO-074); 21: contrast (TODO-054); 23: overlap geometry, stacked default-on (TODO-067 D17); 24: fit unit-split (TODO-117)
 
 const install = require("./install");
 

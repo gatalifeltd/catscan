@@ -19,7 +19,9 @@ const registry = require("./findings-registry.json");
 const ZONES = ["cutout", "corner", "home-indicator"];
 // TODO-074: the wrap reasons (Wrapping.reasons) need element boxes and no device profile.
 const WRAP = ["wrapped", "orphan"];
-const REASONS = [...ZONES, ...WRAP];
+// TODO-117 D5: unit-split needs element boxes too, but no base screenshot, so it is not in WRAP (base pairing).
+const BOXED = [...WRAP, "unit-split"];
+const REASONS = [...ZONES, ...BOXED];
 // TODO-074 D7 (owner): orphan runs only when named in --reasons.
 const OPT_IN = ["orphan"];
 // TODO-074 D20: the wrapped evidence types that passed their gate (docs/BENCHMARKS.md#fit-wrapping); the others run
@@ -46,6 +48,7 @@ function parseReasons(v) {
   return [...new Set(list)];
 }
 
+const words = (l) => (l.length === 1 ? l[0] : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`);
 const shellArg = (a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`);
 
 /**
@@ -64,18 +67,19 @@ function build(opts, list) {
   // TODO-074 D11, D16: without --boxes the wrap reasons cannot run; a default run says so and checks safe areas,
   // a --reasons list of wrap reasons alone is a usage error.
   // `boxesGiven`: the MCP server passes a boxes object, not a path.
-  if (opts.boxes === null && !opts.boxesGiven && reasons.some((r) => WRAP.includes(r))) {
+  if (opts.boxes === null && !opts.boxesGiven && reasons.some((r) => BOXED.includes(r))) {
     const a = list.find((x) => !x.stdin);
-    const hint = `catscan fit ${shellArg(a ? a.arg : "shots")} --boxes ${shellArg(a ? (a.argIsDir ? a.arg : path.dirname(a.arg)) : "shots")}`;
-    const w = { code: "wrap-needs-boxes", message: "wrapped and orphan need element boxes; checked safe areas only", hint };
-    if (named && named.every((r) => WRAP.includes(r))) throw new UsageError(w.code, w.message.replace("; checked safe areas only", ""), hint);
-    reasons = reasons.filter((r) => !WRAP.includes(r));
+    // TODO-117 D20: the hint keeps the run's --reasons.
+    const hint = `catscan fit ${shellArg(a ? a.arg : "shots")} --boxes ${shellArg(a ? (a.argIsDir ? a.arg : path.dirname(a.arg)) : "shots")}${named ? ` --reasons ${named.join(",")}` : ""}`;
+    const w = { code: "wrap-needs-boxes", message: `${words(reasons.filter((r) => BOXED.includes(r)))} need${reasons.filter((r) => BOXED.includes(r)).length === 1 ? "s" : ""} element boxes; checked safe areas only`, hint };
+    if (named && named.every((r) => BOXED.includes(r))) throw new UsageError(w.code, w.message.replace("; checked safe areas only", ""), hint);
+    reasons = reasons.filter((r) => !BOXED.includes(r));
     runWarnings.push(w);
   }
   // D9, D32: a reason that missed its gate runs only when named or with --experimental; with none left, say so.
   if (!reasons.length && runWarnings.length) {
     const w = runWarnings[0];
-    throw new UsageError(w.code, `wrapped and orphan need element boxes, and the safe-area reasons are experimental (${off.filter((r) => ZONES.includes(r)).join(", ")})`, w.hint);
+    throw new UsageError(w.code, `${w.message.replace("; checked safe areas only", "")}, and the safe-area reasons are experimental (${off.filter((r) => ZONES.includes(r)).join(", ")})`, w.hint);
   }
   if (!reasons.length) {
     throw new UsageError("experimental-command", `fit is experimental: ${off.filter((r) => !OPT_IN.includes(r)).join(", ")} missed their gate (docs/BENCHMARKS.md#fit), so they run only with --experimental or when named in --reasons`, `catscan fit ${list[0]?.arg ?? "shots"} --experimental`);
@@ -273,7 +277,6 @@ function skippedLine(envelopes) {
     }
   }
   if (!groups.size) return null;
-  const words = (l) => (l.length === 1 ? l[0] : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`);
   const parts = [...groups].map(([k, n]) => { const [r, c] = k.split("|"); return `${n} image${n === 1 ? "" : "s"} skipped ${words(r.split(","))} (${c})`; });
   const first = [...groups.keys()][0].split("|")[1];
   return {
@@ -284,4 +287,4 @@ function skippedLine(envelopes) {
   };
 }
 
-module.exports = { REASONS, ZONES, WRAP, ORIENTATIONS, EVIDENCE, build, wrapPlan, parseReasons, afterRun, skippedLine, experimentalReasons };
+module.exports = { REASONS, ZONES, WRAP, BOXED, ORIENTATIONS, EVIDENCE, build, wrapPlan, parseReasons, afterRun, skippedLine, experimentalReasons };

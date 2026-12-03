@@ -22,13 +22,13 @@ By hand, pin the server to the version of your other catscan packages.
 Claude Code:
 
 ```bash
-claude mcp add catscan -- npx -y @catscan/mcp@1.0.6
+claude mcp add catscan -- npx -y @catscan/mcp@1.0.8
 ```
 
 Cursor, `.cursor/mcp.json` in the project:
 
 ```json
-{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.6"] } } }
+{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.8"] } } }
 ```
 
 Codex, `~/.codex/config.toml`:
@@ -36,7 +36,7 @@ Codex, `~/.codex/config.toml`:
 ```toml
 [mcp_servers.catscan]
 command = "npx"
-args = ["-y", "@catscan/mcp@1.0.6"]
+args = ["-y", "@catscan/mcp@1.0.8"]
 ```
 
 Then ask: `Does screenshots/login.png show "Sign in"? Ask catscan, do not open the image.`

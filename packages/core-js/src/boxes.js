@@ -219,12 +219,70 @@ const ANDROID_SVG = /^com\.horcrux\.svg\.SvgView$/;
 const XCUI_PANEL = new Set(["Keyboard", "Alert", "Sheet", "Popover", "Dialog", "Toolbar", "TabBar", "NavigationBar"]);
 const XCUI_SCROLL = new Set(["ScrollView", "Table", "CollectionView", "WebView"]);
 
-function invalidDump(file, source, why) {
-  return new UsageError("invalid-dump", `${file} is not a ${source} dump: ${why}`, "docs/truncation-capture.md shows how to save it");
+function invalidDump(file, source, why, hint = "docs/truncation-capture.md shows how to save it") {
+  return new UsageError("invalid-dump", `${file} is not a ${source} dump: ${why}`, hint);
 }
 
-/** `XCUIElement.debugDescription`: frames in points; the first Window is the screen (D17). */
+// TODO-115 D7: hints are commands to run: the screenshot is named after the dump, and a path with any character
+// outside the shell-safe set (spaces, quotes, $, &, ;, parentheses, globs) is single-quoted.
+const arg = (p) => (/^[\w@%+=:,./-]+$/.test(p) ? p : `'${p.replace(/'/g, "'\\''")}'`);
+const pngFor = (file) => `${file.replace(/\.(?:uia|xcui)\.(?:xml|txt)$|\.(?:xml|txt)$/, "")}.png`;
+const SAVE = {
+  xcuitest: "save driver.getPageSource() of the XCUITest session, or XCUIApplication().debugDescription, once the screen has loaded",
+  uiautomator: "save driver.getPageSource() of the UiAutomator2 session, or adb shell uiautomator dump, once the screen has loaded",
+};
+
+// TODO-115: the page source of the other platform's Appium driver names the source that reads it.
+const IOS_ROOT = /^(AppiumAUT|XCUIElementType\w+)$/;
+const wrongPlatform = (file, source, root) => (source === "xcuitest"
+  ? invalidDump(file, source, `<${root}> is an Android page source`, `catscan boxes uiautomator ${arg(file)} --image ${arg(pngFor(file))}`)
+  : invalidDump(file, source, `<${root}> is an iOS page source`, `catscan boxes xcuitest ${arg(file)}`));
+
+/**
+ * TODO-115: the XCUITest driver's default Appium page source (XML): `XCUIElementType<Type>` tags nested as the tree,
+ * frames in points as x, y, width, height. Read like debugDescription: the same type tables, the first Window frame is
+ * the screen, Application and Window are not elements. The driver fills `name` with the identifier, else the label,
+ * else the value, so `name` is an id only when it is neither.
+ */
+function xcuitestXml(text, file) {
+  let root;
+  try { root = xml.parse(text); } catch (e) { throw invalidDump(file, "xcuitest", e.message); }
+  if (root.name === "hierarchy") throw wrongPlatform(file, "xcuitest", root.name);
+  const raw = [], scroll = [];
+  let screen = null, seen = false;
+  const walk = (n, parent) => {
+    for (const c of n.children) {
+      if (typeof c !== "object" || !c.name) continue; // text, CDATA
+      const m = /^XCUIElementType(\w+)$/.exec(c.name);
+      const a = c.attrs, [x, y, w, h] = [a.x, a.y, a.width, a.height].map(Number);
+      let me = parent;
+      if (m) seen = true;
+      if (m && m[1] === "Window" && !screen && w > 0 && h > 0) screen = { width: w, height: h };
+      if (m && m[1] !== "Application" && m[1] !== "Window" && [x, y, w, h].every(Number.isFinite)) {
+        const type = m[1];
+        const [label, value] = [a.label, a.value].map((v) => (typeof v === "string" ? v : null));
+        const entry = ["TextField", "SecureTextField", "TextView", "SearchField"].includes(type);
+        const name = typeof a.name === "string" && a.name !== label && a.name !== value ? a.name : null;
+        raw.push({ id: name || null, x, y, w, h, text: entry ? first(value, label) : first(label, value), shown: entry ? Boolean(first(value)) : type === "StaticText", graphic: XCUI_GRAPHIC.has(type), control: XCUI_CONTROL.has(type), panel: XCUI_PANEL.has(type), enabled: a.enabled !== "false", parent });
+        scroll.push(XCUI_SCROLL.has(type));
+        me = raw.length - 1;
+      }
+      walk(c, me);
+    }
+  };
+  walk({ children: [root] }, -1);
+  if (!seen) throw invalidDump(file, "xcuitest", "no XCUIElementType element", SAVE.xcuitest);
+  if (!screen) throw invalidDump(file, "xcuitest", "no XCUIElementTypeWindow frame", SAVE.xcuitest);
+  if (!raw.length) throw invalidDump(file, "xcuitest", "no element with a frame below the Window", SAVE.xcuitest);
+  return { raw: scrollFlags(leafGraphics(raw), scroll), screen };
+}
+
+/**
+ * `XCUIElement.debugDescription`: frames in points; the first Window is the screen (D17). Text that starts with `<` is
+ * the Appium XML page source instead (TODO-115).
+ */
 function xcuitest(text, file) {
+  if (/^\s*</.test(text.replace(/^\uFEFF/, ""))) return xcuitestXml(text, file);
   const re = /^\s*(?:→)?([A-Za-z][\w ]*?)(?: \([^)]*\))?, 0x[0-9a-fA-F]+, (?:pid: \d+, )?\{\{(-?[\d.]+), (-?[\d.]+)\}, \{([\d.]+), ([\d.]+)\}\}(.*)$/;
   // Quotes inside a label are not escaped ('Anna's Konto'): a quoted value ends at a quote before ", key:" or the end.
   const attr = (rest, k) => {
@@ -252,21 +310,27 @@ function xcuitest(text, file) {
     stack.push([indent, raw.length - 1]);
   }
   if (!screen) throw invalidDump(file, "xcuitest", "no Window frame (save XCUIApplication().debugDescription)");
+  if (!raw.length) throw invalidDump(file, "xcuitest", "no element with a frame below the Window", SAVE.xcuitest); // TODO-115 D4
   return { raw: scrollFlags(leafGraphics(raw), scroll), screen };
 }
 
 const BOUNDS = /^\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]$/;
 
-/** `uiautomator dump` XML: bounds in screen pixels, so it needs the screenshot's size (D17). */
+/**
+ * `uiautomator dump` XML: bounds in screen pixels, so it needs the screenshot's size (D17). TODO-115: any element with
+ * `bounds` is a node, whatever its tag, so the UiAutomator2 driver's Appium page source (tags named after the view
+ * class) reads as `<node>` does; a hierarchy with no such element is an error, not an empty file.
+ */
 function uiautomator(text, file, image) {
-  if (!image) throw new UsageError("missing-image", "uiautomator dumps are in screen pixels; --image is needed to normalize them", `catscan boxes uiautomator ${file} --image ${file.replace(/\.uia\.xml$|\.xml$/, "")}.png`);
   let root;
   try { root = xml.parse(text); } catch (e) { throw invalidDump(file, "uiautomator", e.message); }
+  if (IOS_ROOT.test(root.name)) throw wrongPlatform(file, "uiautomator", root.name);
   if (root.name !== "hierarchy") throw invalidDump(file, "uiautomator", "no <hierarchy> root");
+  if (!image) throw new UsageError("missing-image", "uiautomator dumps are in screen pixels; --image is needed to normalize them", `catscan boxes uiautomator ${arg(file)} --image ${arg(pngFor(file))}`);
   const raw = [], scroll = [];
   const walk = (n, parent) => {
     for (const c of n.children) {
-      if (typeof c !== "object" || c.name !== "node") continue;
+      if (typeof c !== "object" || !c.name) continue; // text, CDATA
       const b = BOUNDS.exec(c.attrs.bounds || "");
       let me = parent;
       if (b) {
@@ -282,6 +346,7 @@ function uiautomator(text, file, image) {
     }
   };
   walk(root, -1);
+  if (!raw.length) throw invalidDump(file, "uiautomator", "no element with bounds", SAVE.uiautomator);
   return { raw: scrollFlags(leafGraphics(raw), scroll), screen: image, orientation: ANDROID_ROTATION[root.attrs.rotation] };
 }
 
@@ -345,6 +410,8 @@ function convert(source, file, imageFile) {
   const { raw, screen, orientation } = CONVERTERS[source](text, file, image);
   const boxes = normalize(treeText(raw).filter((r) => !r.root), screen, image);
   if (orientation) boxes.orientation = orientation;
+  // TODO-115: an Appium page source whose every element is off the screen or has no size checks nothing either.
+  if (!boxes.elements.length && SAVE[source]) throw invalidDump(file, source, "no element on the screen (every frame is outside it or has no size)", SAVE[source]);
   const warnings = [];
   if (!boxes.elements.some((e) => e.text)) {
     warnings.push({ code: "dump-no-text", message: `${file} has no element with displayed text; the boxes file has no text to compare`, hint: "capture after the screen has settled" });

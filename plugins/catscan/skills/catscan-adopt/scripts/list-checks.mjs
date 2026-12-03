@@ -72,6 +72,7 @@ const BIND = {
   'fit\0home-indicator': B('fit', ['device'], ['--experimental']),
   'fit\0wrapped': B('fit', ['boxes'], ['--experimental']),
   'fit\0orphan': B('fit', ['boxes'], ['--reasons', 'orphan', '--experimental']),
+  'fit\0unit-split': B('fit', ['boxes'], ['--reasons', 'unit-split', '--experimental']),
   'low-contrast\0-': B('contrast', [], ['--experimental']),
   'busy-background\0-': B('contrast', [], ['--experimental']),
 };

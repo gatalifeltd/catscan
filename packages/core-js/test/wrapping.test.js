@@ -58,7 +58,7 @@ test("reasons: orphan only when named (D7), wrap reasons need boxes (D11), demot
   // Value: protects=the default reasons, the no-boxes warning and usage error, the evidence gate and the request field; fails_when=orphan runs unnamed, a wrap-only run without boxes is not exit 2, or demoted evidence is sent; why_new=new reasons; seam=fit.build; no_claim=the gate numbers (bench/wrapping.js)
   const { d, list } = shots(["en", "de"]);
   let r = fit.build(opts(d), list);
-  assert.deepEqual(r.reasons, ["cutout", "corner", "home-indicator", "wrapped"]);
+  assert.deepEqual(r.reasons, ["cutout", "corner", "home-indicator", "wrapped", "unit-split"]);
   assert.ok(r.wrap);
   assert.deepEqual(r.forInput(list[1], null).field.wrap, { evidence: ["declared", "base", "control"] });
   r = fit.build(opts(d, { reasons: "wrapped,orphan" }), list);
@@ -67,9 +67,22 @@ test("reasons: orphan only when named (D7), wrap reasons need boxes (D11), demot
   r = fit.build(opts(null), list);
   assert.equal(r.wrap, false);
   assert.deepEqual(r.runWarnings.map((w) => w.code), ["wrap-needs-boxes", "fit-controls-need-boxes"]);
-  usage(() => fit.build(opts(null, { reasons: "orphan" }), list), "wrap-needs-boxes", /need element boxes \| catscan fit .* --boxes /);
+  usage(() => fit.build(opts(null, { reasons: "orphan" }), list), "wrap-needs-boxes", /^orphan needs element boxes \| catscan fit .* --boxes \S+ --reasons orphan$/);
   assert.deepEqual(fit.build(opts(null, { reasons: "corner,wrapped" }), list).reasons, ["corner"]);
   usage(() => fit.build(opts(d, { reasons: "wraped" }), list), "unknown-reason", /did you mean wrapped\?/);
+});
+
+test("unit-split: needs boxes, keeps --reasons in the hint, builds no base plan (TODO-117 D5, D10, D20)", () => {
+  // Value: protects=unit-split is a boxed reason outside base pairing, and its no-boxes diagnostics name it and keep the selection; fails_when=a unit-split run pairs bases (wrap-no-base noise), or the hint drops --reasons; why_new=new reason; seam=fit.build; no_claim=the rule (UnitSplitTests)
+  const { d, list } = shots(["en", "de"]);
+  const r = fit.build(opts(d, { reasons: "unit-split" }), list);
+  assert.equal(r.wrap, false, "no base plan for unit-split alone");
+  assert.equal(r.forInput(list[1], null).field.wrap, undefined);
+  assert.deepEqual(r.forInput(list[1], null).field.reasons, ["unit-split"]);
+  usage(() => fit.build(opts(null, { reasons: "unit-split" }), list), "wrap-needs-boxes", /^unit-split needs element boxes \| catscan fit .* --boxes \S+ --reasons unit-split$/);
+  const w = fit.build(opts(null), list).runWarnings.find((x) => x.code === "wrap-needs-boxes");
+  assert.match(w.message, /^wrapped and unit-split need element boxes; checked safe areas only$/);
+  assert.equal(fit.build(opts(d, { reasons: "wrapped,unit-split" }), list).wrap, true);
 });
 
 test("wrapPlan: base inputs by locale and screen, ambiguous and missing bases, --base-locale (D3, D10, D16)", () => {
@@ -186,6 +199,39 @@ test("renderers: text, GitHub, JUnit, GitLab, report overlay and known identity 
     assert.match(ci.codequality([e])[0].description, re);
     const s = overlay.shapes(e).find((x) => x.ref === "f0");
     assert.deepEqual([s.style, s.boxes], ["fit-wrap", [f.box]]);
+    assert.ok(known.identity(f));
+  }
+});
+
+const unitSplit = { kind: "fit", box: [0.3, 0.4, 0.4, 0.07], line: "Dosis: 5 / mg", reason: "unit-split", element: { id: "dose", box: [0.25, 0.39, 0.5, 0.09] }, rows: 2, after_row: 1, split: "unit", number: "5", unit: "mg", separator: "space", confidence: 0.9 };
+
+test("unit-split: schema, renderers table-driven, hint per separator, severity major (TODO-117 D3, D15, D18, D19)", () => {
+  // Value: protects=the unit-split finding contract in the schema and every renderer, and the fix hint per separator; fails_when=a field becomes optional, a renderer drops the reason, or a separator gets the wrong fix; why_new=new reason through generic code; seam=render, ci, overlay, known; no_claim=what the core emits (UnitSplitTests)
+  assert.ok(validate(env([unitSplit])), JSON.stringify(validate.errors));
+  assert.ok(validate(env([], { reasons_run: [], reasons_skipped: [{ reason: "unit-split", cause: "boxes-missing" }] })), JSON.stringify(validate.errors));
+  for (const k of ["after_row", "split", "number", "unit", "separator", "element", "rows"]) {
+    const f = { ...unitSplit };
+    delete f[k];
+    assert.equal(validate(env([f])), false, k);
+  }
+  assert.equal(validate(env([{ ...unitSplit, separator: "tab" }])), false);
+  const at = "in [dose] at [0.3, 0.4, 0.4, 0.07]";
+  const rows = [
+    [unitSplit, `  fit (unit-split) "Dosis: 5 / mg" ${at}: 5 and mg on different rows; join them with a no-break space (U+00A0, or U+202F where the locale uses a narrow one)`],
+    [{ ...unitSplit, separator: "nbsp" }, `  fit (unit-split) "Dosis: 5 / mg" ${at}: 5 and mg on different rows; the string has a no-break space here, so the renderer ignored it`],
+    [{ ...unitSplit, separator: "nnbsp" }, `  fit (unit-split) "Dosis: 5 / mg" ${at}: 5 and mg on different rows; the string has a no-break space here, so the renderer ignored it`],
+    [{ ...unitSplit, separator: "thin" }, `  fit (unit-split) "Dosis: 5 / mg" ${at}: 5 and mg on different rows; a thin space (U+2009) allows a break; use U+202F`],
+    [{ ...unitSplit, separator: "none" }, `  fit (unit-split) "Dosis: 5 / mg" ${at}: 5 and mg on different rows; the renderer broke inside "5mg"; it breaks between letters there (word-break or a narrow box), widen the element or let it break between words`],
+    [{ ...unitSplit, separator: null }, `  fit (unit-split) "Dosis: 5 / mg" ${at}: 5 and mg on different rows; join them with a no-break space where the string or formatter puts a space`],
+    [{ ...unitSplit, line: "Apenas R$ / 9,90", split: "currency", number: "9,90", unit: "R$" }, `  fit (unit-split) "Apenas R$ / 9,90" ${at}: R$ and 9,90 on different rows; join them with a no-break space (U+00A0, or U+202F where the locale uses a narrow one)`],
+  ];
+  for (const [f, line] of rows) {
+    assert.equal(render.findingDetail(f), line);
+    const e = scale.annotate(env([f]));
+    assert.equal(e.findings[0].severity, "major");
+    for (const out of [ci.junit([e]), ci.githubLines([e]).join("\n"), ci.codequality([e])[0].description]) assert.match(out, /fit \(unit-split\)/);
+    const s = overlay.shapes(e).find((x) => x.ref === "f0");
+    assert.deepEqual([s.style, s.boxes], ["fit-unit-split", [f.box]]);
     assert.ok(known.identity(f));
   }
 });

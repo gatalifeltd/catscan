@@ -96,13 +96,13 @@ test("request field: flag, label, size table, orientation, boxes and reasons", (
   const list = [{ path: img, arg: d, argIsDir: true }];
   const base = { orientation: null, reasons: null, deviceProfile: null, allow: null, experimental: true, boxes: d, argv: ["fit", d] };
   // D32: every reason missed its gate, so without --experimental or named reasons nothing would run.
-  usage(() => fit.build({ ...base, experimental: false }, list), "experimental-command", /fit is experimental: cutout, corner, home-indicator, wrapped missed their gate.*--experimental/);
+  usage(() => fit.build({ ...base, experimental: false }, list), "experimental-command", /fit is experimental: cutout, corner, home-indicator, wrapped, unit-split missed their gate.*--experimental/);
   assert.deepEqual(fit.build({ ...base, experimental: false, reasons: "corner" }, list).reasons, ["corner"]);
   const id = profiles.table().profiles[0].id;
   let r = fit.build(base, list);
   assert.deepEqual(r.runWarnings, []);
   let f = r.forInput(list[0], null).field;
-  assert.deepEqual([f.table, f.profile, f.orientation, f.reasons, f.boxes.elements[0].control], [profiles.TABLE, undefined, "landscape-right", ["cutout", "corner", "home-indicator", "wrapped"], true]);
+  assert.deepEqual([f.table, f.profile, f.orientation, f.reasons, f.boxes.elements[0].control], [profiles.TABLE, undefined, "landscape-right", ["cutout", "corner", "home-indicator", "wrapped", "unit-split"], true]);
   f = r.forInput(list[0], `ios-${id}`).field;
   assert.deepEqual([f.profile.id, f.matched_by, f.platform, f.table], [id, "label", "ios", undefined]);
   assert.equal(r.forInput(list[0], "android-pixel-x").field.platform, "android");

@@ -77,33 +77,24 @@ label as a `truncated` finding. Selenium in other languages was not run.
 ## Appium
 
 Start the session in the locale under test (`appium:language`, `appium:locale`). Once the screen has settled (longer
-after a rotation), save the screenshot and the dump. iOS (XCUITest driver): the `description` format is the dump catscan
-reads, the default page source XML is not:
+after a rotation), save the screenshot and the page source as the driver returns it (XCUITest driver XML on iOS,
+UiAutomator2 driver XML on Android), one folder per platform:
 
 ```js
 import { mkdirSync, writeFileSync } from 'node:fs'
-mkdirSync('shots/de', { recursive: true })
-await driver.saveScreenshot('shots/de/settings.png')
-writeFileSync('shots/de/settings.xcui.txt', await driver.execute('mobile: source', { format: 'description' }))
+const dir = `shots/${driver.isIOS ? 'ios' : 'android'}/de`
+mkdirSync(dir, { recursive: true })
+await driver.saveScreenshot(`${dir}/settings.png`)
+writeFileSync(`${dir}/settings.${driver.isIOS ? 'xcui' : 'uia'}.xml`, await driver.getPageSource())
 ```
 
-Android (UiAutomator2 driver): the page source names its tags after view classes and catscan reads `node` tags, so rename
-them; a `dump-no-text` warning means they were not renamed. Never run `adb shell uiautomator dump` while the session is
-open, it fails:
-
-```js
-import { mkdirSync, writeFileSync } from 'node:fs'
-mkdirSync('shots/de', { recursive: true })
-await driver.saveScreenshot('shots/de/settings.png')
-const dump = (await driver.getPageSource()).replace(/<(\/?)(?!hierarchy\b|\?)[\w.$]+/g, '<$1node')
-writeFileSync('shots/de/settings.uia.xml', dump)
-```
-
-The examples are WebdriverIO's. Other clients have the same steps under their own names: in Python `driver.save_screenshot(path)`,
-`driver.execute_script('mobile: source', {'format': 'description'})` and `driver.page_source`; in Java `getScreenshotAs`,
-`executeScript` and `getPageSource`. The tag rename is the same regular expression with
-the client language's replacement: `r'<\1node'` in Python, `'<\1node'` in Ruby, `"<$1node"` in Java and C#. Convert as in
-XCUITest (`.xcui.txt`) and Android UiDevice (`.uia.xml`). Run with WebdriverIO on an iOS simulator and an Android emulator; real devices and the other clients were not run.
+Never run `adb shell uiautomator dump` while the session is open, it fails. The example is WebdriverIO's. Other clients
+make the same two calls: in Python `driver.save_screenshot(path)` and `driver.page_source`; in Java `getScreenshotAs`
+and `getPageSource()`. Convert `.xcui.xml` with `boxes xcuitest` and `.uia.xml` with `boxes uiautomator --image`, as in
+XCUITest and Android UiDevice; an `invalid-dump` error (exit 2) names the fix. An identifier equal to its label is lost
+from the iOS XML; when an allow entry needs it, save `driver.execute('mobile: source', { format: 'description' })` as
+`.xcui.txt`. The user-facing walkthrough is https://github.com/gatalifeltd/catscan/blob/main/docs/recipes/appium.md. Run with WebdriverIO and Python on an iOS simulator and an Android emulator; real devices and the other
+clients were not run.
 
 ## Android UiDevice
 
@@ -127,7 +118,7 @@ for f in shots/de/*.uia.xml; do npx @catscan/cli@<v> boxes uiautomator "$f" --im
 
 `XCUIScreen.main.screenshot()` beside `app.debugDescription` written to `<screen>.xcui.txt`, in one helper that writes to
 the folder `CATSCAN_CAPTURE_DIR` names (`TEST_RUNNER_CATSCAN_CAPTURE_DIR="$PWD/shots/de" xcodebuild test ...`), with the app
-launched by `-AppleLanguages "(de)" -AppleLocale de_DE`. Convert: `boxes xcuitest <screen>.xcui.txt` (no `--image`). Not run as written here.
+launched by `-AppleLanguages "(de)" -AppleLocale de_DE`. Convert: `boxes xcuitest <screen>.xcui.txt` (no `--image`). The user-facing walkthrough, run on an iOS simulator: https://github.com/gatalifeltd/catscan/blob/main/docs/recipes/xcuitest.md.
 
 ## Which locales to run
 

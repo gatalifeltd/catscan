@@ -39,6 +39,7 @@
     ["fit","home-indicator"],
     ["fit","wrapped"],
     ["fit","orphan"],
+    ["fit","unit-split"],
     ["low-contrast","-"],
     ["busy-background","-"]
   ],
@@ -119,6 +120,8 @@
     {"kind":"fit","rule":"wrapped","severity":"minor","experimental":true,"synthetic":null,"real":null,"reader":"tesseract","certainty":"low"},
     {"kind":"fit","rule":"orphan","severity":"minor","experimental":true,"synthetic":{"precision":0.9865,"flags":74,"source":"results/wrapping.json#/held_out/orphan/spaced/precision"},"real":{"precision":1,"flags":133,"tuned_on":false,"source":"results/wrapping-real.json#/per_reason/orphan/precision"},"reader":"vision","certainty":"low"},
     {"kind":"fit","rule":"orphan","severity":"minor","experimental":true,"synthetic":null,"real":null,"reader":"tesseract","certainty":"low"},
+    {"kind":"fit","rule":"unit-split","severity":"major","experimental":true,"synthetic":{"precision":0.9895,"flags":287,"source":"results/unit-split.json#/held_out/overall/precision"},"real":null,"reader":"vision","certainty":"low"},
+    {"kind":"fit","rule":"unit-split","severity":"major","experimental":true,"synthetic":null,"real":null,"reader":"tesseract","certainty":"low"},
     {"kind":"low-contrast","rule":"-","severity":"major","experimental":true,"synthetic":{"precision":0.986,"flags":712,"source":"results/contrast.json#/held_out/low-contrast/precision"},"real":null,"reader":"vision","certainty":"low"},
     {"kind":"low-contrast","rule":"-","severity":"major","experimental":true,"synthetic":null,"real":null,"reader":"tesseract","certainty":"low"},
     {"kind":"busy-background","rule":"-","severity":"minor","experimental":true,"synthetic":{"precision":0.9939,"flags":490,"source":"results/contrast.json#/held_out/busy-background/precision"},"real":null,"reader":"vision","certainty":"low"},

@@ -163,8 +163,9 @@ indicator, or, with --boxes, a one-line label wraps or a title ends in one word;
   --orientation <side>  portrait, landscape-left (the device's top on the image's left) or landscape-right.
                       Default: the sidecar's orientation; a landscape image without a side skips the cutout.
   --boxes <file|dir>  Element boxes: adds textless controls (icon buttons) and skips scrolling content; needed by
-                      wrapped and orphan.
-  --reasons <list>    cutout, corner, home-indicator, wrapped, orphan (comma-separated). Default: the reasons that
+                      wrapped, orphan and unit-split.
+  --reasons <list>    cutout, corner, home-indicator, wrapped, orphan, unit-split (comma-separated). unit-split: a
+                      number on one row and its unit, % or currency sign on the next. Default: the reasons that
                       passed their gate (none yet: every reason is experimental, so pass --experimental or name
                       them); orphan runs only when named.
   --base-locale <code>  wrapped: the locale whose screens show the one-row reference, paired by --layout's screen

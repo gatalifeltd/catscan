@@ -32,7 +32,7 @@ Playwright tests: `npm install -D @catscan/playwright` instead, then follow [`re
 | Playwright web tests, including canvas and WebGL text | [`recipes/playwright.md`](./recipes/playwright.md): `toShowText`, `toHaveNoTruncation` and more matchers |
 | Cypress, Selenium, WebdriverIO or other web tests | Save viewport PNGs (`cy.screenshot({ capture: 'viewport' })`, `browser.saveScreenshot()`) and run `npx @catscan/cli check`, `untranslated` or `truncated` on the folder; for boxes, run the page script from [`truncation-capture.md`](./truncation-capture.md#playwright-web) through the tool's execute-script call, save `<screen>.pw.json` and convert it with `npx @catscan/cli boxes playwright` |
 | CI on GitHub Actions, GitLab, CircleCI, Bitrise, Codemagic, Azure Pipelines or your own Mac | [`recipes/ci.md`](./recipes/ci.md): annotations, JUnit, Code Quality, changed-only review |
-| XCUITest, UiAutomator, Espresso or Appium tests | [`truncation-capture.md`](./truncation-capture.md): save the screenshot and the element dump, convert it, check the folder |
+| XCUITest, UiAutomator, Espresso or Appium tests | the [XCUITest](./recipes/xcuitest.md) or [Appium](./recipes/appium.md) recipe, or [`truncation-capture.md`](./truncation-capture.md) for the others: save the screenshot and the element dump, convert it, check the folder |
 | Maestro flows on iOS and Android | [`recipes/maestro.md`](./recipes/maestro.md): a first verdict in one minute, then per-locale runs |
 | A coding agent that reads your screenshots | [`recipes/mcp.md`](./recipes/mcp.md): the MCP server and instruction files (Path 2 below) |
 | No translations yet, but cut-off labels worry you | [`recipes/pseudo.md`](./recipes/pseudo.md): an `en-XA` pseudo build and `--pseudo` checks |

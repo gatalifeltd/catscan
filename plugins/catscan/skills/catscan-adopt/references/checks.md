@@ -48,6 +48,11 @@ When only some are (`overlap` with boxes), the group stays in the default step a
 label says so and names those checks with their precision, and a first-run finding of such a check is reported as a
 likely false positive whose fix is that command's `--allow` file, never a looser check.
 
+A point whose screens show doses, vital signs, lab values, prices, percentages or data sizes (medical, health,
+fintech, shop and store screens) and that feeds `boxes` gets `fit --reasons unit-split` in its `fit` group: a number
+on one row and its unit, `%` or currency sign on the next is a misread value, and the finding's hint names the
+no-break space that fixes it. Name it even where the other `fit` reasons do not apply (a web point with no device).
+
 Order inside a point: the finding commands that need nothing new first (`untranslated`, `truncated`, `formats`,
 `overlap` with boxes the suite already has), then `check` when the point has expected strings or the developer
 names them, then groups that need a new input. A `video` point uses `video` for the `check` kinds.

@@ -11,7 +11,8 @@ the check proves nothing: it tests the check, not the capture. Run this for ever
    only by the finding commands needs a defect they report: a raw key, a placeholder, English in another
    locale, or a string long enough to cut (`truncated`). Per command: a price or date in the other locale's form
    (`formats`); two labels moved onto each other (`overlap`); a one-row button label made long enough to wrap,
-   or a top label moved under the cutout (`fit`); a label colour close to its background (`contrast`). An
+   a top label moved under the cutout, or a dose or price label narrowed until its unit drops to the next row
+   (`fit`, `unit-split`); a label colour close to its background (`contrast`). An
    experimental check's proof passes when the finding shows in its results; it never fails the run.
    Never mutate a file the check also reads as expected text or comparison (`--catalog`, `--base`, an expect
    file): the check would compare the changed screen with the changed string and pass. When the app renders from

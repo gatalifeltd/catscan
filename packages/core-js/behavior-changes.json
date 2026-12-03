@@ -2,6 +2,72 @@
   "schema": 1,
   "releases": [
     {
+      "version": "1.0.8",
+      "state": {
+        "protocol": 24,
+        "results_schema": [
+          1,
+          2
+        ],
+        "doctor_schema": "https://catscan.dev/schema/doctor-1.json",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "changes": [
+        {
+          "kind": "default-on",
+          "id": "fit-experimental-unit-split",
+          "text": "A `fit --experimental --boxes` run, and the MCP tool `find_fit_issues` with boxes and no `reasons`, also report `unit-split`, so they can turn red.",
+          "opt_out": "name the reasons in `--reasons`, or list the element in `--allow`"
+        },
+        {
+          "kind": "protocol",
+          "id": "serve-protocol-24",
+          "text": "`catscan-core serve` speaks protocol 24 and takes the `fit` reason `unit-split`.",
+          "opt_out": "none; upgrade a client that drives the core directly together with it"
+        },
+        {
+          "kind": "output",
+          "id": "fit-needs-boxes-names",
+          "text": "the `wrap-needs-boxes` message names the reasons of the run that need element boxes (`wrapped and unit-split need element boxes`) and its hint keeps the run's `--reasons`.",
+          "opt_out": "none"
+        }
+      ]
+    },
+    {
+      "version": "1.0.7",
+      "state": {
+        "protocol": 23,
+        "results_schema": [
+          1,
+          2
+        ],
+        "doctor_schema": "https://catscan.dev/schema/doctor-1.json",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "changes": [
+        {
+          "kind": "exit-code",
+          "id": "boxes-empty-dump",
+          "text": "`catscan boxes` exits 2 with `invalid-dump` for a dump that has no element to convert, where it wrote an empty boxes file and exited 0.",
+          "opt_out": "none; save the dump after the screen has loaded"
+        }
+      ]
+    },
+    {
       "version": "1.0.6",
       "state": {
         "protocol": 23,

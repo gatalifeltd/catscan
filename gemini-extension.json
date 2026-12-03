@@ -1,6 +1,6 @@
 {
   "name": "catscan",
-  "version": "1.0.6",
+  "version": "1.0.8",
   "description": "catscan runs on Apple silicon Macs only. Its MCP server checks the text in screenshots and recordings (missing, truncated, overlapping, untranslated) and replies with a short verdict instead of the image.",
   "contextFileName": "GEMINI.md",
   "mcpServers": {
@@ -8,7 +8,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@catscan/mcp@1.0.6"
+        "@catscan/mcp@1.0.8"
       ]
     }
   }

@@ -55,6 +55,7 @@ Box colors come with a line style and a label, so the page never relies on color
 | Low contrast (`contrast`, `low-contrast`) | dark orange, solid |
 | Text over a busy background (`contrast`, `busy-background`) | dark orange, dashed |
 | Wraps, or ends in one word (`fit` `wrapped`, `orphan`) | pink, solid, the element's rows |
+| Number split from its unit (`fit` `unit-split`) | pink, solid, the two rows |
 | Pseudo locale not loaded (`pseudo-not-applied`, no box) | listed with the label `pseudo not loaded` |
 
 ## Images

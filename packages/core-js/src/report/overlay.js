@@ -36,6 +36,8 @@ const STYLES = {
   "busy-background": { color: "#bc4c00", dash: true, label: "busy background" },
   // fit wrapped and orphan: a label on more rows than it was made for; the rows' union, solid (the pixels show it).
   "fit-wrap": { color: "#bf3989", dash: false, label: "wraps, or ends in one word" },
+  // fit unit-split: the two rows a number and its unit or sign were split across, solid.
+  "fit-unit-split": { color: "#bf3989", dash: false, label: "number split from its unit" },
 };
 
 const isBox = (b) => Array.isArray(b) && b.length === 4 && b.every((n) => typeof n === "number" && Number.isFinite(n));
@@ -68,8 +70,8 @@ function shapes(env) {
   });
   const found = [];
   (env.findings || []).forEach((f, i) => {
-    const wrap = f.kind === "fit" && (f.reason === "wrapped" || f.reason === "orphan");
-    const key = f.kind === "truncated" && (f.reason === "overflow" || f.reason === "pseudo-cut") ? `truncated-${f.reason}` : wrap ? "fit-wrap" : STYLES[f.kind] ? f.kind : null;
+    const wrap = f.kind === "fit" && (f.reason === "wrapped" || f.reason === "orphan" || f.reason === "unit-split");
+    const key = f.kind === "truncated" && (f.reason === "overflow" || f.reason === "pseudo-cut") ? `truncated-${f.reason}` : f.reason === "unit-split" && f.kind === "fit" ? "fit-unit-split" : wrap ? "fit-wrap" : STYLES[f.kind] ? f.kind : null;
     // An overlap draws both line boxes, not their union; a stacked finding has one read and draws its region.
     const boxes = ((f.kind === "overlap" || f.kind === "occluded") && f.a && f.signal !== "stacked" ? [f.a.box, f.b?.box]
       : f.kind === "fit" && !wrap ? [f.zone_box, f.hidden_box] : [f.box]).filter(isBox); // fit draws its zone from the finding, so no profile is needed

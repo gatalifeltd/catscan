@@ -223,7 +223,7 @@ npx @catscan/cli formats test-results/catscan --results catscan-formats.json
 ```
 
 ```bash
-npx @catscan/cli fit test-results/catscan --boxes test-results/catscan --reasons wrapped --results catscan-fit.json
+npx @catscan/cli fit test-results/catscan --boxes test-results/catscan --reasons wrapped,unit-split --results catscan-fit.json
 ```
 
 ```bash
@@ -233,7 +233,9 @@ npx @catscan/cli contrast test-results/catscan --boxes test-results/catscan --ex
 - `formats` runs its default rules (number, date, mixed currency); add `--storefront <region>` or `--prices <file>`
   for currency and price ([Formats](../cli.md#formats)).
 - `fit` is experimental, so the reason is named. Web screenshots have no device profile, so the safe-area reasons do
-  not apply; `wrapped` compares each translated screen with the base-locale shot of the same screen.
+  not apply; `wrapped` compares each translated screen with the base-locale shot of the same screen, and
+  `unit-split` finds a number on one row and its unit, `%` or currency sign on the next ([Numbers split from their
+  unit](../cli.md#numbers-split-from-their-unit)).
   `--fail-on-skip` fails a shot that has no boxes.
 - `contrast` runs with `--experimental` ([Contrast](../cli.md#contrast)).
 

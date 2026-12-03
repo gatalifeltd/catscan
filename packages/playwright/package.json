@@ -1,6 +1,6 @@
 {
   "name": "@catscan/playwright",
-  "version": "1.0.6",
+  "version": "1.0.8",
   "description": "Playwright matchers for catscan: assert on the text drawn on the screen, canvas and WebGL included, and fail on missing, truncated, overlapping or untranslated text. Runs on Apple silicon Macs, locally or on macOS CI runners.",
   "license": "Apache-2.0",
   "repository": { "type": "git", "url": "git+https://github.com/gatalifeltd/catscan.git", "directory": "packages/playwright" },
@@ -12,7 +12,7 @@
   "files": ["src", "index.d.ts"],
   "engines": { "node": ">=22" },
   "dependencies": {
-    "@catscan/core-js": "1.0.6"
+    "@catscan/core-js": "1.0.8"
   },
   "peerDependencies": {
     "@playwright/test": ">=1.50.0 <2"

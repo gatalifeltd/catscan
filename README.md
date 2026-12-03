@@ -2,9 +2,9 @@
 
 catscan checks rendered UI text in web pages, app and game screenshots, and screen recordings. It catches truncated and overlapping text, missing strings and raw keys, untranslated and wrong-language text, and wrong number, date and price formats, across 61 locales (about 55 languages; [full list](#benchmarks)).
 
-For web apps, [`@catscan/playwright`](docs/recipes/playwright.md) adds visual text assertions directly to your Playwright tests, including text drawn in Canvas and WebGL. For mobile apps and games, the CLI checks the screenshots and recordings your existing test tools already capture (Maestro, XCUITest, Espresso). Coding agents (Claude Code, Codex, Cursor) get the same verdicts through the MCP server and [agent skills](#agent-skills): a few dozen tokens instead of the screenshot.
+A label the app cuts to `Einstellun...` passes a test that reads the accessibility tree: XCUITest, UiAutomator and Appium still return the full string `Einstellungen`. catscan compares the text drawn on the screenshot with that full string and reports the cut, the one finding a UI test cannot make on its own. Add it to an existing suite with the [XCUITest](docs/recipes/xcuitest.md) or [Appium](docs/recipes/appium.md) recipe ([how it works](docs/truncation-capture.md#a-cut-label-the-accessibility-tree-calls-complete)).
 
-A label the app cuts to `Einstellun...` passes a test that reads the accessibility tree: XCUITest and UiAutomator still return the full string. catscan compares the text drawn on the screenshot with that full string and reports the cut ([how](docs/truncation-capture.md#a-cut-label-the-accessibility-tree-calls-complete)).
+For web apps, [`@catscan/playwright`](docs/recipes/playwright.md) adds visual text assertions directly to your Playwright tests, including text drawn in Canvas and WebGL. For mobile apps and games, the CLI checks the screenshots and recordings your existing test tools already capture (Maestro, XCUITest, Espresso). Coding agents (Claude Code, Codex, Cursor) get the same verdicts through the MCP server and [agent skills](#agent-skills): a few dozen tokens instead of the screenshot.
 
 catscan runs locally on Apple silicon Macs, using Apple Vision on the Neural Engine. It returns actionable PASS/FAIL verdicts instead of raw OCR, and it never sends your screenshots anywhere.
 
@@ -14,8 +14,8 @@ catscan runs locally on Apple silicon Macs, using Apple Vision on the Neural Eng
 
 - **Playwright:** [`@catscan/playwright`](docs/recipes/playwright.md) adds visual text assertions to your web tests. It checks browser-rendered text, including Canvas and WebGL, for missing text, truncation, overlap and untranslated strings.
 - **Maestro:** check every screen of a flow after the run ([recipe](docs/recipes/maestro.md), [example project](examples/maestro/)); `catscan boxes maestro` turns a `maestro hierarchy` dump into element boxes.
-- **XCUITest, UIAutomator and Espresso:** `catscan boxes xcuitest` and `catscan boxes uiautomator` turn the element dump your test saves into boxes for the truncation and overlap checks ([capture guide](docs/truncation-capture.md)).
-- **Appium:** save the iOS or Android element dump next to each screenshot and convert it with `catscan boxes` ([capture guide](docs/truncation-capture.md#appium-ios-and-android)).
+- **XCUITest, UIAutomator and Espresso:** `catscan boxes xcuitest` and `catscan boxes uiautomator` turn the element dump your test saves into boxes for the truncation and overlap checks ([XCUITest recipe](docs/recipes/xcuitest.md), [capture guide](docs/truncation-capture.md)).
+- **Appium:** save the page source next to each screenshot, as the iOS or Android driver returns it, and convert it with `catscan boxes` ([Appium recipe](docs/recipes/appium.md)).
 - **Cypress, Selenium, WebdriverIO and other web tools:** save viewport screenshots (`cy.screenshot({ capture: 'viewport' })`, `browser.saveScreenshot()`), then run `npx @catscan/cli check`, `untranslated` or `truncated` on the folder. For the truncation and overlap boxes, run the plain DOM page script from the [capture guide](docs/truncation-capture.md#playwright-web) through the tool's execute-script call, save its result as `<screen>.pw.json` next to the PNG and convert it with `npx @catscan/cli boxes playwright`.
 - **Any other tool:** catscan checks PNG, JPEG and HEIC screenshots, and MP4 and MOV recordings, however they were made.
 - **CI:** ready files for GitHub Actions, GitLab, CircleCI, Bitrise, Codemagic and Azure Pipelines in [`examples/ci/`](examples/ci/); Jenkins, Buildkite and any CI that reads JUnit XML through `--junit`. The job runs on an Apple silicon Mac ([CI recipes](docs/recipes/ci.md)).
@@ -36,7 +36,7 @@ catscan says in every result which reader read the screen: Vision first, [Tesser
 | Text cut off with an ellipsis, by its view or by the screen edge, short of its catalog string, or drawn past its element | [`catscan truncated`](docs/cli.md#truncated) |
 | Text over text, text over an icon or control, sheets drawn over each other | [`catscan overlap`](docs/cli.md#overlap) |
 | Wrong number, date and price formats, a price in a currency the store does not charge | [`catscan formats`](docs/cli.md#formats) |
-| Experimental: text under the camera cutout, rounded corners or home indicator, or a one-line label that wraps | [`catscan fit`](docs/cli.md#fit) with the phone's [`--device-profile`](docs/recipes/device-profile.md) (`fit --list-devices`) |
+| Experimental: text under the camera cutout, rounded corners or home indicator, a one-line label that wraps, or a number split from its unit (`5` / `mg`, `9,99` / `€`) | [`catscan fit`](docs/cli.md#fit) with the phone's [`--device-profile`](docs/recipes/device-profile.md) (`fit --list-devices`) |
 | Low contrast, text over a busy image (experimental) | [`catscan contrast`](docs/cli.md#contrast) |
 | Hardcoded strings and labels too short for translation, before anything is translated | [`catscan pseudo`](docs/recipes/pseudo.md) and `--pseudo` |
 | Screens that break at large system text | [`--text-size`](docs/recipes/large-text.md) |
@@ -54,8 +54,8 @@ catscan runs on Apple silicon Macs only. In Claude Code and Codex one install gi
 
 - **Claude Code** (CLI and the desktop app's Code tab): `claude plugin marketplace add gatalifeltd/catscan`, then `claude plugin install catscan@catscan`.
 - **Codex:** `codex plugin marketplace add gatalifeltd/catscan`, then `codex plugin add catscan@catscan`.
-- **Cursor:** [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=catscan&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjYXRzY2FuL21jcEAxLjAuNiJdfQ==) adds the server; copy the [rule file](examples/agents/cursor/catscan.mdc) to `.cursor/rules/` and the [skill folders](plugins/catscan/skills/). When the Cursor Marketplace lists the `catscan` plugin, that one install brings the server and the skills.
-- **VS Code:** the server: [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.6%2522%255D%257D), [Install in VS Code Insiders](https://vscode.dev/redirect?url=vscode-insiders%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.6%2522%255D%257D).
+- **Cursor:** [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=catscan&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjYXRzY2FuL21jcEAxLjAuOCJdfQ==) adds the server; copy the [rule file](examples/agents/cursor/catscan.mdc) to `.cursor/rules/` and the [skill folders](plugins/catscan/skills/). When the Cursor Marketplace lists the `catscan` plugin, that one install brings the server and the skills.
+- **VS Code:** the server: [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.8%2522%255D%257D), [Install in VS Code Insiders](https://vscode.dev/redirect?url=vscode-insiders%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.8%2522%255D%257D).
 - **Gemini CLI:** `gemini extensions install https://github.com/gatalifeltd/catscan` (the server and the screen-check text).
 - **Cline, Roo Code, Goose, OpenCode, Continue:** a config block for each in the [MCP recipe](docs/recipes/mcp.md#other-agents).
 
@@ -90,7 +90,7 @@ Keep the global version the same as the project's (`catscan --version`, `npx @ca
 
 - **CLI and CI:** `@catscan/cli`, as above ([`docs/cli.md`](docs/cli.md), [CI recipes](docs/recipes/ci.md)).
 - **Playwright tests:** `npm install --save-dev @catscan/playwright` ([recipe](docs/recipes/playwright.md)).
-- **Coding agents:** the `catscan` plugin brings the MCP server `npx -y @catscan/mcp@1.0.6` with the [agent skills](#agent-skills), the Gemini CLI extension brings it with the screen-check text; to set the server up by hand, see the [recipe](docs/recipes/mcp.md).
+- **Coding agents:** the `catscan` plugin brings the MCP server `npx -y @catscan/mcp@1.0.8` with the [agent skills](#agent-skills), the Gemini CLI extension brings it with the screen-check text; to set the server up by hand, see the [recipe](docs/recipes/mcp.md).
 
 ## First run
 

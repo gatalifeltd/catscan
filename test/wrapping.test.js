@@ -83,7 +83,7 @@ test("fit wrap diagnostics: no base, no boxes, unknown base locale", () => {
   assert.equal(only.code, 2);
   assert.match(only.stderr, /wrap-needs-boxes: wrapped and orphan need element boxes - try: catscan fit .* --boxes /);
   const both = cli(["fit", shots, "--json", "--reasons", "corner,wrapped"]);
-  assert.match(both.stderr, /wrap-needs-boxes: wrapped and orphan need element boxes; checked safe areas only/);
+  assert.match(both.stderr, /wrap-needs-boxes: wrapped needs element boxes; checked safe areas only - try: catscan fit .* --boxes \S+ --reasons corner,wrapped/);
   const u = cli(["fit", shots, "--boxes", shots, "--layout", "{locale}/{screen}", "--reasons", "wrapped", "--base-locale", "fr"]);
   assert.equal(u.code, 2);
   assert.match(u.stderr, /unknown-base-locale: --base-locale fr: no input maps to locale fr/);

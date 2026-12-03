@@ -64,11 +64,11 @@
         }
       ]
     },
-    "reasons_run": { "type": "array", "items": { "enum": ["cutout", "corner", "home-indicator", "wrapped", "orphan"] }, "description": "fit only: the reasons checked on this image." },
+    "reasons_run": { "type": "array", "items": { "enum": ["cutout", "corner", "home-indicator", "wrapped", "orphan", "unit-split"] }, "description": "fit only: the reasons checked on this image." },
     "reasons_skipped": {
       "type": "array",
       "description": "fit only: the reasons not checked on this image, and why.",
-      "items": { "type": "object", "required": ["reason", "cause"], "properties": { "reason": { "enum": ["cutout", "corner", "home-indicator", "wrapped", "orphan"] }, "cause": { "enum": ["device-unknown", "orientation-unknown", "boxes-missing"], "description": "boxes-missing: wrapped or orphan on an image with no sidecar." } } }
+      "items": { "type": "object", "required": ["reason", "cause"], "properties": { "reason": { "enum": ["cutout", "corner", "home-indicator", "wrapped", "orphan", "unit-split"] }, "cause": { "enum": ["device-unknown", "orientation-unknown", "boxes-missing"], "description": "boxes-missing: wrapped, orphan or unit-split on an image with no sidecar." } } }
     },
     "host": {
       "type": ["object", "null"],
@@ -262,12 +262,17 @@
         "base": { "type": "string", "description": "untranslated: the base string as written." },
         "expected": { "type": ["string", "null"], "description": "untranslated: the target string as written; null when the target has none. truncated: the full string (element text or catalog string), or null." },
         "token": { "type": "string", "description": "placeholder: the unfilled token." },
-        "reason": { "enum": ["ellipsis", "prefix", "edge", "overflow", "screen-edge", "pseudo-cut", "cutout", "corner", "home-indicator", "wrapped", "orphan"], "description": "truncated: the rule that fired. fit: wrapped or orphan (how a label breaks into rows), else the hardware zone that hides the line or control." },
+        "reason": { "enum": ["ellipsis", "prefix", "edge", "overflow", "screen-edge", "pseudo-cut", "cutout", "corner", "home-indicator", "wrapped", "orphan", "unit-split"], "description": "truncated: the rule that fired. fit: wrapped or orphan (how a label breaks into rows), unit-split (a number and its unit, percent or currency sign on different rows), else the hardware zone that hides the line or control." },
         "hidden": { "type": ["string", "null"], "description": "fit: the hidden characters in reading order; null for a control." },
         "hidden_box": { "$ref": "#/definitions/box", "description": "fit: the union of the hidden characters' boxes (the control's box for a control)." },
         "zone_box": { "$ref": "#/definitions/box", "description": "fit: the bounding box of the zone that was hit, so a report draws it without the profile." },
         "profile": { "type": "string", "description": "fit: the device profile id the image was checked against; under device-ambiguous, the candidate ids joined by + (only pixels hidden on all of them were checked)." },
-        "rows": { "type": "integer", "minimum": 2, "description": "fit wrapped and orphan: the element's rows on this screenshot." },
+        "rows": { "type": "integer", "minimum": 2, "description": "fit wrapped, orphan and unit-split: the element's rows on this screenshot." },
+        "after_row": { "type": "integer", "minimum": 1, "description": "fit unit-split: the 1-based row the number (or a sign before its amount) ends; the next row starts with the other part." },
+        "split": { "enum": ["unit", "percent", "currency"], "description": "fit unit-split: what was split from the number." },
+        "number": { "type": "string", "description": "fit unit-split: the number as read." },
+        "unit": { "type": "string", "description": "fit unit-split: the unit, percent sign or currency sign as read." },
+        "separator": { "enum": ["space", "nbsp", "nnbsp", "thin", "none", null], "description": "fit unit-split: what the element text holds between the number and the sign: a space (U+0020), a no-break space (U+00A0), a narrow no-break space (U+202F), a thin space (U+2009), nothing, or null when the pair is not in the text as read." },
         "base_rows": { "type": ["integer", "null"], "minimum": 1, "description": "fit wrapped: the base element's rows (1) with evidence base; null otherwise." },
         "base_path": { "type": ["string", "null"], "description": "fit wrapped: the base-locale screenshot of the same screen, with evidence base; null otherwise." },
         "orphan": { "type": "string", "description": "fit orphan: the last row, one word." },
@@ -341,7 +346,7 @@
         { "if": { "properties": { "kind": { "const": "overlap" }, "signal": { "const": "boxes" } }, "required": ["kind", "signal"] }, "then": { "properties": { "a": { "$ref": "#/definitions/overlapLineRead" }, "b": { "$ref": "#/definitions/overlapLineRead" } } } },
         { "if": { "properties": { "kind": { "const": "missing" } } }, "then": { "required": ["expected_path"], "properties": { "box": { "type": "null" } } } },
         { "if": { "properties": { "kind": { "enum": ["low-contrast", "busy-background"] } } }, "then": { "required": ["line", "ratio", "threshold", "size", "ink", "background", "edges", "scale", "scale_source", "confidence"] } },
-        { "if": { "properties": { "kind": { "const": "fit" }, "reason": { "enum": ["wrapped", "orphan"] } }, "required": ["reason"] }, "then": { "required": ["line", "reason", "element", "rows", "evidence", "confidence"], "properties": { "line": { "type": "string" }, "confidence": { "type": ["number", "null"] } }, "allOf": [{ "if": { "properties": { "reason": { "const": "wrapped" } } }, "then": { "required": ["base_rows", "base_path"], "properties": { "evidence": { "enum": ["declared", "base", "control"] } } }, "else": { "required": ["orphan"], "properties": { "evidence": { "const": null } } } }] }, "else": { "if": { "properties": { "kind": { "const": "fit" } } }, "then": { "required": ["line", "reason", "hidden", "hidden_box", "zone_box", "element", "profile", "covered", "confidence"], "properties": { "reason": { "enum": ["cutout", "corner", "home-indicator"] }, "confidence": { "type": ["number", "null"] } } }, "else": { "properties": { "line": { "type": "string" }, "confidence": { "type": "number" } } } } }
+        { "if": { "properties": { "kind": { "const": "fit" }, "reason": { "const": "unit-split" } }, "required": ["reason"] }, "then": { "required": ["line", "reason", "element", "rows", "after_row", "split", "number", "unit", "separator", "confidence"], "properties": { "line": { "type": "string" }, "confidence": { "type": ["number", "null"] } } }, "else": { "if": { "properties": { "kind": { "const": "fit" }, "reason": { "enum": ["wrapped", "orphan"] } }, "required": ["reason"] }, "then": { "required": ["line", "reason", "element", "rows", "evidence", "confidence"], "properties": { "line": { "type": "string" }, "confidence": { "type": ["number", "null"] } }, "allOf": [{ "if": { "properties": { "reason": { "const": "wrapped" } } }, "then": { "required": ["base_rows", "base_path"], "properties": { "evidence": { "enum": ["declared", "base", "control"] } } }, "else": { "required": ["orphan"], "properties": { "evidence": { "const": null } } } }] }, "else": { "if": { "properties": { "kind": { "const": "fit" } } }, "then": { "required": ["line", "reason", "hidden", "hidden_box", "zone_box", "element", "profile", "covered", "confidence"], "properties": { "reason": { "enum": ["cutout", "corner", "home-indicator"] }, "confidence": { "type": ["number", "null"] } } }, "else": { "properties": { "line": { "type": "string" }, "confidence": { "type": "number" } } } } } }
       ]
     }
   }

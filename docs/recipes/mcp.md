@@ -11,7 +11,7 @@ from a verdict of about 60 tokens instead of loading the image. It runs over std
 | `find_untranslated` | find base-language strings, lines in another project language (`wrong-language`), raw keys and unfilled placeholders (`locale`, `base`, `catalog`, `allow`, `base_locale`, `kinds`, `languages`); with `pseudo` and the base `catalog` (no `base`), also `hardcoded` lines and `pseudo-not-applied`, `dynamic` takes regexes for lines never reported as hardcoded ([pseudo recipe](./pseudo.md)) |
 | `find_overlap` | find text drawn over text or over an icon, image or control, and sheets drawn over each other; `boxes` takes element boxes from `catscan boxes` (an object for one image, or a file or folder), `allow` the element ids or texts never reported (`locale`, `min_overlap`); stacked text (pages drawn at one place, `signal: "stacked"`, no second line) is checked on every screen; without `boxes` only stacked text is checked, so a pass says nothing about text over icons or other elements |
 | `find_format_errors` | find numbers, dates and times wrong for the locale, prices in a currency the storefront does not charge, and paywall prices that disagree with a price file (`locale`, `storefront`, `currency`, `prices`, `rules`, `allow`) |
-| `find_fit_issues` | find text and icon buttons hidden under a phone's camera cutout, rounded corners or home indicator (`device_profile`, `orientation`, `boxes`, `reasons`); iOS screenshots match a profile by size, Android needs `device_profile`. With `boxes`, also a one-line label on two rows (`wrapped`) and a one-word last row (`orphan`, named in `reasons`); `base` and `base_boxes` give the en screenshot of the same screen and its boxes, read first (one screen per call, no layout pairing) |
+| `find_fit_issues` | find text and icon buttons hidden under a phone's camera cutout, rounded corners or home indicator (`device_profile`, `orientation`, `boxes`, `reasons`); iOS screenshots match a profile by size, Android needs `device_profile`. With `boxes`, also a one-line label on two rows (`wrapped`) and a one-word last row (`orphan`, named in `reasons`) and a number split from its unit, `%` or currency sign across rows (`unit-split`); `base` and `base_boxes` give the en screenshot of the same screen and its boxes, read first (one screen per call, no layout pairing) |
 | `check_video` | check texts over an MP4 or MOV recording, with `first_seen` and `last_seen` times (`present`, `absent`, `catalog`, `locale`, `every` sampling interval in seconds, `frames` adds each sampled frame's text, up to `max_lines`) |
 | `compare_to_baseline` | compare a `--results` file with an approved baseline (`results`, `baseline`, `baseline_ignore`): `summary`, `counts`, `review` (`skip`, `denominator`), `ignore_digest` and the cells to review with their `diff`, up to `max_images`; it reads two files and no image ([`docs/results.md`](../results.md#changed-only-review)) |
 
@@ -44,7 +44,7 @@ replies `unsupported-platform`.
 ### One install: the plugin or extension
 
 The `catscan` plugin (Claude Code and Codex; Cursor when its Marketplace lists it) and the Gemini CLI extension start the server
-`npx -y @catscan/mcp@1.0.6` themselves and add the skills or the screen-check text. The server's version follows the
+`npx -y @catscan/mcp@1.0.8` themselves and add the skills or the screen-check text. The server's version follows the
 plugin: update the plugin when you move the project's other catscan packages ([Upgrade](upgrade.md)).
 
 | Agent | Install | Check that it works |
@@ -77,14 +77,14 @@ Pin the server to the version of your other catscan packages. npm installs the c
 **Claude Code:**
 
 ```bash
-claude mcp add catscan -- npx -y @catscan/mcp@1.0.6
+claude mcp add catscan -- npx -y @catscan/mcp@1.0.8
 ```
 
-**Cursor:** [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=catscan&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjYXRzY2FuL21jcEAxLjAuNiJdfQ==), or
+**Cursor:** [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=catscan&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjYXRzY2FuL21jcEAxLjAuOCJdfQ==), or
 `.cursor/mcp.json` in the project:
 
 ```json
-{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.6"] } } }
+{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.8"] } } }
 ```
 
 **Codex**, `~/.codex/config.toml`:
@@ -92,16 +92,16 @@ claude mcp add catscan -- npx -y @catscan/mcp@1.0.6
 ```toml
 [mcp_servers.catscan]
 command = "npx"
-args = ["-y", "@catscan/mcp@1.0.6"]
+args = ["-y", "@catscan/mcp@1.0.8"]
 ```
 
 **Gemini CLI**, `~/.gemini/settings.json`: the same `mcpServers` block as for Cursor.
 
-**VS Code** (GitHub Copilot agent mode): [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.6%2522%255D%257D), [Install in VS Code Insiders](https://vscode.dev/redirect?url=vscode-insiders%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.6%2522%255D%257D),
+**VS Code** (GitHub Copilot agent mode): [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.8%2522%255D%257D), [Install in VS Code Insiders](https://vscode.dev/redirect?url=vscode-insiders%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.8%2522%255D%257D),
 or `.vscode/mcp.json` in the project:
 
 ```json
-{ "servers": { "catscan": { "type": "stdio", "command": "npx", "args": ["-y", "@catscan/mcp@1.0.6"] } } }
+{ "servers": { "catscan": { "type": "stdio", "command": "npx", "args": ["-y", "@catscan/mcp@1.0.8"] } } }
 ```
 
 An unpinned `npx -y @catscan/mcp` runs whatever npm has that day, which can differ from the CLI your tests run.
@@ -115,13 +115,13 @@ Each block starts the same server. Paste it into the file named, then restart th
 **Cline:** MCP Servers, Configure MCP Servers opens `cline_mcp_settings.json`:
 
 ```json
-{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.6"], "disabled": false } } }
+{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.8"], "disabled": false } } }
 ```
 
 **Roo Code:** Edit Project MCP opens `.roo/mcp.json` in the project (Edit Global MCP for every project):
 
 ```json
-{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.6"], "timeout": 300 } } }
+{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.8"], "timeout": 300 } } }
 ```
 
 **Goose**, `~/.config/goose/config.yaml`:
@@ -132,18 +132,18 @@ extensions:
     name: catscan
     type: stdio
     cmd: npx
-    args: ["-y", "@catscan/mcp@1.0.6"]
+    args: ["-y", "@catscan/mcp@1.0.8"]
     enabled: true
     timeout: 300
 ```
 
 **OpenCode**, `opencode.json` in the project (or `~/.config/opencode/opencode.json`), or run
-`opencode mcp add catscan -- npx -y @catscan/mcp@1.0.6`:
+`opencode mcp add catscan -- npx -y @catscan/mcp@1.0.8`:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "mcp": { "servers": { "catscan": { "type": "local", "command": ["npx", "-y", "@catscan/mcp@1.0.6"] } } }
+  "mcp": { "servers": { "catscan": { "type": "local", "command": ["npx", "-y", "@catscan/mcp@1.0.8"] } } }
 }
 ```
 
@@ -156,7 +156,7 @@ schema: v1
 mcpServers:
   - name: catscan
     command: npx
-    args: ["-y", "@catscan/mcp@1.0.6"]
+    args: ["-y", "@catscan/mcp@1.0.8"]
 ```
 
 These agents read no skills from the plugin: paste the [`AGENTS.md` snippet](../../examples/agents/AGENTS.md.snippet)
@@ -168,7 +168,7 @@ Ask: `Does screenshots/login.png show "Sign in"? Call the catscan check_text too
 names `check_text` and a verdict. If the agent runs the `catscan` command instead, its MCP server is not connected:
 
 - Node 22 or later must be on the PATH the agent starts servers with: `node -v` in a terminal.
-- Run `npx -y @catscan/mcp@1.0.6` once in a terminal: it downloads the server, then waits silently for a client
+- Run `npx -y @catscan/mcp@1.0.8` once in a terminal: it downloads the server, then waits silently for a client
   (stop it with Ctrl-C). An error there is the error the agent hit.
 - Restart the agent after installing a plugin or changing its MCP config.
 - The agent must run on the Mac that holds the screenshots; a cloud agent cannot reach them.

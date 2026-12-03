@@ -99,6 +99,6 @@ final class OverlapTests: XCTestCase {
         for bad: Any in [["min_overlap": 0], ["min_overlap": 1.5], ["min_overlap": true], ["min_overlap": "0.2"], "x"] {
             XCTAssertNil(job(bad), "\(bad)")
         }
-        XCTAssertEqual(serveProtocol, 23)
+        XCTAssertEqual(serveProtocol, 24)
     }
 }

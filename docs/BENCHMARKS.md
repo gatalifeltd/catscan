@@ -390,6 +390,27 @@ Every `catscan overlap` run reports stacked text (`signal: "stacked"`): two or m
 
 - Setup: MacBook Pro Apple M5, physical, macOS 27.2.1 (26B131), Xcode 27.2 (27B52), iOS 27.2 simulator runtime, Android emulator 37.2.12.0 (android-36.1 google_apis_playstore arm64), Apple Swift 6.4.2, Node v26.13.0, Playwright 1.65.1, Chromium 159.0.8154.6 (ANGLE Metal), Vision revision 3, `NLTokenizer` of macOS 26B131, 2026-11-22.
 
+## Fit unit-split
+
+`catscan fit --reasons unit-split` (with element boxes) reports a number on one row and its unit, `%` or currency sign on the next ([cli.md](./cli.md#numbers-split-from-their-unit)). It ships **experimental**: precision passes its bar, recall does not, mostly because Vision does not read a row that holds a sign alone.
+
+**Synthetic set** (`node bench/unit-split.js > results/unit-split.json`, under a minute; exit 1 below the gate or when a screen errors or gives no result; `--check results/unit-split.json` checks a recorded run; manifest `bench/unit-split/manifest.json`, seed 117): 200 screens, 900 px wide, laid out and drawn by Core Text (`bench/unit-split/generate.swift`, Apple's text engine, so the line breaks are native) in en, de, fr, ru, es, it, pt-BR, pl, tr and ja. Each screen has 8 elements: dose, vital, price, percent and data-size labels and paragraphs in the locale's own format (`9,99 €`, `50 %`, `100 ₽`, `R$ 9,90`), widths that end the first row right after the number or after another word, pairs joined by a no-break or narrow no-break space, and distractors (a number then a word, times, dates, a line feed between value and unit). Truth is the layout's: the rows Core Text drew. Even screens are the dev half, odd ones held out; the rule was tuned on the dev half only. Gate: precision >= 0.97 and recall >= 0.90 on the held-out half, overall and per kind with at least 30 positives.
+
+| Held out (100 screens, 800 elements) | Positives | Precision (95% Wilson) | Recall (95% Wilson) | Gate |
+| --- | --- | --- | --- | --- |
+| All | 330 | 0.990 (0.970-0.996) | 0.861 (0.819-0.894) | fail (recall) |
+| `unit` | 234 | 0.985 (0.958-0.995) | 0.863 (0.813-0.901) | fail (recall) |
+| `percent` | 56 | 1.000 (0.935-1.000) | 0.982 (0.906-0.997) | pass |
+| `currency` | 40 | 1.000 (0.875-1.000) | 0.675 (0.520-0.799) | fail (recall) |
+
+- Dev half: precision 0.996, recall 0.880 (`unit` 0.901, `percent` 0.932, `currency` 0.700).
+- Why it misses: 38 of the 46 held-out misses are a lower row that is the sign alone (`€`, `%`, `°C`, `zł`), which Vision did not read; the element is then not judged (its rows do not join to its text), a miss and never a false alarm. The rest are misreads that break the row join (`ml` read as `mi`, `manhã` as `manha`). On elements whose rows Vision read, recall is 0.97 (284 of 292).
+- The 3 held-out false positives are on ja screens.
+
+**Real screens** (`node bench/unit-split-real.js --real datasets/truncation --real datasets/truncation-extra --real datasets/truncation-android --real datasets/truncation-android-extra --reviewed bench/unit-split/real-reviewed.json > results/unit-split-real.json`; images stay in `datasets/`; exit 1 when the gate is missed or a screen errors or gives no result; `--check results/unit-split-real.json` checks a recorded run): 972 screens of the lab's app and game sets (iOS and Android), 684 with sidecars. 0 flags, so 0 false alarms per 100 judged screens (95% Wilson upper bound 0.56); the sets hold no split to find, so real recall is not measured.
+
+- Setup: MacBook Pro Apple M5, physical, macOS 27.2.1 (26B131), Xcode 27.2, Apple Swift 6.4.2, Node v26.13.0, Vision revision 3, unit symbols from CLDR 49.0.0 (`scripts/gen-unit-tables.mjs`).
+
 ## Contrast
 
 `catscan contrast --experimental` measures each recognized line's WCAG contrast ratio and reports `low-contrast` below the threshold for its size and `busy-background` for text over an image or texture ([cli.md](./cli.md#contrast)). Both kinds are **experimental**: each needs held-out synthetic precision 0.95 (busy 0.90) and recall 0.90, and under 2 false alarms per 100 held-out real screens, measured separately with and without boxes. Neither passed in either mode.

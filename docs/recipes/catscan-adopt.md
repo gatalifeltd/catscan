@@ -4,7 +4,7 @@
 It finds five kinds of adoption points: screenshots nobody checks, text checked through
 pixel snapshots or by an agent opening the image, canvas or game text the DOM cannot see,
 per-locale screenshot folders, and video a test or script renders or records. For each point it proposes the catscan surface that fits (CLI step,
-[Playwright matcher](./playwright.md), [Maestro recipe](./maestro.md), [CI step](./ci.md),
+[Playwright matcher](./playwright.md), [Maestro recipe](./maestro.md), [XCUITest](./xcuitest.md) and [Appium](./appium.md) recipes, [CI step](./ci.md),
 [MCP and instruction file](./mcp.md)) as an exact diff, applies diffs only in batches you approve,
 and proves each check with a mutation through capture: change the rendered text, delete stale
 screenshots, rerun, see it fail; restore, see it pass.
@@ -24,8 +24,8 @@ The skill asks the catscan it found which checks exist (`list-checks.mjs` reads 
 a newer catscan brings its new checks without a new skill. For each point it proposes every check the point can
 feed: text present or absent (`check`), untranslated text, raw keys, placeholders and the wrong language
 (`untranslated`), cut text (`truncated`), text drawn over text or controls (`overlap`), number, date and price
-formats (`formats`), text under the camera cutout, a rounded corner or the home indicator, and wrapped labels
-(`fit`), and contrast (`contrast`). A point gets a check only when it has the inputs that check needs (element
+formats (`formats`), text under the camera cutout, a rounded corner or the home indicator, wrapped labels,
+and a number split from its unit, `%` or currency sign (`fit`), and contrast (`contrast`). A point gets a check only when it has the inputs that check needs (element
 boxes, catalogs, a device profile, a storefront); the plan says which input a skipped check is missing.
 
 Experimental checks (`fit`, `contrast`, `overlap --experimental`, uncatalogued text) are opt-in only. Each one is a

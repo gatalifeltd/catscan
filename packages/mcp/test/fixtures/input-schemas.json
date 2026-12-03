@@ -493,7 +493,7 @@
     ]
    },
    "boxes": {
-    "description": "Boxes object, file or folder; adds icon buttons, needed by wrapped and orphan.",
+    "description": "Boxes object, file or folder; adds icon buttons, needed by wrapped, orphan and unit-split.",
     "anyOf": [
      {
       "type": "string",
@@ -516,7 +516,8 @@
       "corner",
       "home-indicator",
       "wrapped",
-      "orphan"
+      "orphan",
+      "unit-split"
      ]
     }
    },

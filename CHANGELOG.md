@@ -2,6 +2,36 @@
 
 All notable changes to catscan, newest first. catscan was developed privately before its first public version; earlier versions are not listed.
 
+## [1.0.8] - 2026-12-03
+
+### Added
+- `catscan fit --reasons unit-split` finds a number on one row of a label and its unit, `%` or currency sign on the next (`5` / `mg`, `120/80` / `mmHg`, `9,99` / `€`, `50` / `%`), or a currency sign that ends a row before its amount (`R$` / `9,90`). A dose, alarm limit or price read without its unit is misread, and German, French, Russian and other languages put a space there that a longer translation wraps at. It needs element boxes. Units are CLDR unit symbols in the screen's language and English plus common medical ones (`mcg`, `IU`, `mEq`, `bpm`); a line break the text asks for (a `<br>` between value and unit) is not reported. Each finding says what the string holds between the two parts (`separator`: a plain space, a no-break space, a thin space or nothing) and the fix: a no-break space, U+00A0 or U+202F. Severity `major`. It is experimental: on the synthetic set its precision is 0.990 and its recall 0.861, below the 0.90 bar, because Vision does not read a row that holds a sign alone ([BENCHMARKS](docs/BENCHMARKS.md#fit-unit-split)); run it with `--experimental` or name it in `--reasons`.
+- The MCP tool `find_fit_issues` takes `unit-split` in `reasons`.
+- The catscan-adopt skill proposes `unit-split` for apps that show doses, vital signs, prices or percentages.
+
+### Behavior changes
+- `default-on` fit-experimental-unit-split: A `fit --experimental --boxes` run, and the MCP tool `find_fit_issues` with boxes and no `reasons`, also report `unit-split`, so they can turn red. Opt out: name the reasons in `--reasons`, or list the element in `--allow`.
+- `protocol` serve-protocol-24: `catscan-core serve` speaks protocol 24 and takes the `fit` reason `unit-split`. Opt out: none; upgrade a client that drives the core directly together with it.
+- `output` fit-needs-boxes-names: the `wrap-needs-boxes` message names the reasons of the run that need element boxes (`wrapped and unit-split need element boxes`) and its hint keeps the run's `--reasons`. Opt out: none.
+
+### Docs
+- The CLI reference has a section on numbers split from their unit: what counts, the hint per separator and where the fix lives in strings and code. The README, the Playwright, MCP and catscan-adopt pages and the report legend name the new reason.
+
+## [1.0.7] - 2026-12-03
+
+### Added
+- `catscan boxes xcuitest` reads the page source the Appium XCUITest driver returns by default (`driver.getPageSource()`, XML), and `catscan boxes uiautomator` reads the one the UiAutomator2 driver returns, whose tags are named after view classes. An Appium suite saves the page source as it is, with no `description` format on iOS and no tag rename on Android; dumps saved with the rename still convert. In the iOS page source an identifier equal to its label is reported as the label only, so that element has no `id`; the `description` format keeps it.
+
+### Changed
+- A dump with nothing to convert stops `catscan boxes` with `invalid-dump` and exit 2: an Android dump with no element that has bounds, an iOS dump with nothing below the Window, or an XCUITest or UiAutomator dump whose every element is off the screen or has no size. An Android page source saved without the tag rename used to convert to an empty file with exit 0, so the checks that read it checked nothing. The other platform's dump names the right converter, and every hint is a command to run or the capture to fix.
+
+### Behavior changes
+- `exit-code` boxes-empty-dump: `catscan boxes` exits 2 with `invalid-dump` for a dump that has no element to convert, where it wrote an empty boxes file and exited 0. Opt out: none; save the dump after the screen has loaded.
+
+### Docs
+- The README opens with the cut label a UI test cannot see, and two recipes take an existing suite to that finding in CI: [XCUITest](docs/recipes/xcuitest.md) and [Appium](docs/recipes/appium.md) (WebdriverIO, Python and Java, iOS and Android).
+- The capture guide's Appium section saves the page source as the driver returns it, one folder per platform.
+
 ## [1.0.6] - 2026-12-01
 
 ### Fixed

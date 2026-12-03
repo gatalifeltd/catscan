@@ -79,7 +79,7 @@ which each run clears, so no stale shot survives), and after `npx playwright tes
 
 ```sh
 npx @catscan/cli@<v> formats test-results/catscan
-npx @catscan/cli@<v> fit test-results/catscan --boxes test-results/catscan --reasons wrapped
+npx @catscan/cli@<v> fit test-results/catscan --boxes test-results/catscan --reasons wrapped,unit-split
 npx @catscan/cli@<v> contrast test-results/catscan --boxes test-results/catscan --experimental
 ```
 

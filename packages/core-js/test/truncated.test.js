@@ -171,6 +171,103 @@ test("converters: a tree parent with the child's rect and another text keeps no 
   assert.deepEqual(els.map((e) => e.text ?? null), [null, "Seite zwei"]);
 });
 
+// Value: protects=TODO-115 (an Appium page source converts as saved, no workaround); fails_when=the XML or class-name reader drifts from the format it stands in for; why_new=no test read either Appium format; seam=none; no_claim=the real-device run (bench/appium-source.js)
+test("converters: Appium page sources read as their workaround dumps (TODO-115)", () => {
+  // iOS: the XCUITest driver's XML gives what debugDescription gives.
+  assert.deepEqual(boxes.convert("xcuitest", path.join(F, "shop.xcui.xml"), null), boxes.convert("xcuitest", path.join(F, "shop.xcui.txt"), null));
+  const d = dir();
+  const ios = (inner) => write(d, `i${Math.random()}.xml`, `<?xml version="1.0" encoding="UTF-8"?><AppiumAUT><XCUIElementTypeApplication name="A" label="A" x="0" y="0" width="100" height="200"><XCUIElementTypeWindow x="0" y="0" width="100" height="200">${inner}</XCUIElementTypeWindow></XCUIElementTypeApplication></AppiumAUT>`);
+  const els = boxes.convert("xcuitest", ios('<XCUIElementTypeButton name="buy" label="Kaufen" enabled="false" x="10" y="10" width="50" height="20"/><XCUIElementTypeStaticText name="Preis: 4 &amp; 5" label="Preis: 4 &amp; 5" x="10" y="40" width="50" height="20"/><XCUIElementTypeKeyboard x="0" y="150" width="100" height="50"/>'), null).boxes.elements;
+  assert.deepEqual(els.map((e) => [e.id, e.text ?? null, e.enabled ?? true, Boolean(e.control), Boolean(e.panel)]), [["buy", "Kaufen", false, true, false], [null, "Preis: 4 & 5", true, false, false], [null, null, true, false, true]]);
+  // Value: protects=a name the driver copied from the value (no identifier, empty label) is not an id; fails_when=the name-vs-value check is dropped and typed text becomes the id; why_new=only name==label was asserted; seam=none; no_claim=none beyond protects
+  const field = boxes.convert("xcuitest", ios('<XCUIElementTypeTextField name="anna@example.com" label="" value="anna@example.com" x="10" y="70" width="80" height="20"/>'), null).boxes.elements;
+  assert.deepEqual(field.map((e) => [e.id ?? null, e.text]), [[null, "anna@example.com"]]);
+  // Value: protects=the screen is the first Window with a positive size, as in debugDescription; fails_when=the size guard is dropped and boxes divide by zero; why_new=no fixture has a zero-size Window; seam=none; no_claim=whether Appium emits one
+  const zero = write(d, "z.xml", '<AppiumAUT><XCUIElementTypeWindow x="0" y="0" width="0" height="0"/><XCUIElementTypeWindow x="0" y="0" width="100" height="200"><XCUIElementTypeStaticText label="Hallo" x="10" y="20" width="50" height="20"/></XCUIElementTypeWindow></AppiumAUT>');
+  const z = boxes.convert("xcuitest", zero, null).boxes;
+  assert.deepEqual([z.image, z.elements.map((e) => e.box)], [{ width: 100, height: 200 }, [[0.1, 0.1, 0.5, 0.1]]]);
+  // Android: the UiAutomator2 driver names each tag after the view class; the same tree as <node> tags.
+  const png1080 = write(d, "s.png", png(1080, 2400));
+  for (const name of ["shop.uia.xml", "controls.uia.xml"]) {
+    const nodes = fs.readFileSync(path.join(F, name), "utf8");
+    const stack = []; // open class names, so each </node> closes its own tag
+    const fixed = nodes.replace(/<(\/?)node\b([^>]*?)(\/?)>/g, (m, close, rest, self) => {
+      if (close) return `</${stack.pop()}>`;
+      const tag = /class="([^"]+)"/.exec(rest)[1];
+      if (!self) stack.push(tag);
+      return `<${tag}${rest}${self}>`;
+    });
+    assert.ok(!/<node\b/.test(fixed) && /<android\.widget\.TextView\b/.test(fixed), name);
+    assert.deepEqual(boxes.convert("uiautomator", write(d, `c-${name}`, fixed), png1080), boxes.convert("uiautomator", path.join(F, name), png1080), name);
+  }
+});
+
+// Value: protects=TODO-115 (a dump with none of the elements its source expects stops the run); fails_when=an Android page source or a wrong-platform dump converts to an empty boxes file with exit 0; why_new=the old reader returned zero elements and a warning; seam=none; no_claim=none
+test("converters: a dump with no element its source reads is invalid-dump, and the other platform's source is named (TODO-115)", () => {
+  const d = dir();
+  const img = write(d, "s.png", png(10, 10));
+  const noBounds = write(d, "n.uia.xml", '<?xml version="1.0"?><hierarchy rotation="0"><android.widget.FrameLayout class="android.widget.FrameLayout"/></hierarchy>');
+  usage(() => boxes.convert("uiautomator", noBounds, img), "invalid-dump", `catscan: invalid-dump: ${noBounds} is not a uiautomator dump: no element with bounds - try: save driver.getPageSource() of the UiAutomator2 session, or adb shell uiautomator dump, once the screen has loaded`);
+  const iosXml = path.join(F, "shop.xcui.xml");
+  usage(() => boxes.convert("uiautomator", iosXml, null), "invalid-dump", `catscan: invalid-dump: ${iosXml} is not a uiautomator dump: <AppiumAUT> is an iOS page source - try: catscan boxes xcuitest ${iosXml}`);
+  const android = path.join(F, "shop.uia.xml");
+  usage(() => boxes.convert("xcuitest", android, null), "invalid-dump", `catscan: invalid-dump: ${android} is not a xcuitest dump: <hierarchy> is an Android page source - try: catscan boxes uiautomator ${android} --image ${android.replace(/\.uia\.xml$/, ".png")}`);
+  // The screenshot is named after the dump for every suffix, and a path with spaces is quoted.
+  const spaced = write(d, "my shots/settings.xcui.xml", fs.readFileSync(android));
+  usage(() => boxes.convert("xcuitest", spaced, null), "invalid-dump", `catscan: invalid-dump: ${spaced} is not a xcuitest dump: <hierarchy> is an Android page source - try: catscan boxes uiautomator '${spaced}' --image '${path.join(d, "my shots/settings.png")}'`);
+  usage(() => boxes.convert("xcuitest", write(d, "o.xml", "<AppiumAUT><Other/></AppiumAUT>"), null), "invalid-dump");
+  const noWindow = write(d, "w.xml", '<AppiumAUT><XCUIElementTypeApplication x="0" y="0" width="10" height="10"/></AppiumAUT>');
+  usage(() => boxes.convert("xcuitest", noWindow, null), "invalid-dump", `catscan: invalid-dump: ${noWindow} is not a xcuitest dump: no XCUIElementTypeWindow frame - try: save driver.getPageSource() of the XCUITest session, or XCUIApplication().debugDescription, once the screen has loaded`);
+  usage(() => boxes.convert("xcuitest", write(d, "b.xml", "<AppiumAUT><XCUIElementTypeWindow"), null), "invalid-dump");
+  // A Window with nothing below it checks nothing: an error in both iOS formats, not an empty file.
+  const onlyWindow = write(d, "ow.xml", '<AppiumAUT><XCUIElementTypeWindow x="0" y="0" width="10" height="10"><XCUIElementTypeOther label="x"/></XCUIElementTypeWindow></AppiumAUT>');
+  usage(() => boxes.convert("xcuitest", onlyWindow, null), "invalid-dump", `catscan: invalid-dump: ${onlyWindow} is not a xcuitest dump: no element with a frame below the Window - try: save driver.getPageSource() of the XCUITest session, or XCUIApplication().debugDescription, once the screen has loaded`);
+  usage(() => boxes.convert("xcuitest", write(d, "ow.txt", "    Window (Main), 0x0, {{0.0, 0.0}, {10.0, 10.0}}"), null), "invalid-dump");
+  // Elements that are all zero-size or off the screen leave nothing after normalization: also an error, on both platforms.
+  const flat = write(d, "z.xml", '<AppiumAUT><XCUIElementTypeWindow x="0" y="0" width="10" height="10"><XCUIElementTypeStaticText label="x" x="1" y="1" width="0" height="4"/><XCUIElementTypeStaticText label="y" x="20" y="1" width="5" height="4"/></XCUIElementTypeWindow></AppiumAUT>');
+  usage(() => boxes.convert("xcuitest", flat, null), "invalid-dump", `catscan: invalid-dump: ${flat} is not a xcuitest dump: no element on the screen (every frame is outside it or has no size) - try: save driver.getPageSource() of the XCUITest session, or XCUIApplication().debugDescription, once the screen has loaded`);
+  const away = write(d, "z.uia.xml", '<hierarchy rotation="0"><android.widget.TextView text="x" bounds="[0,3000][100,3100]"/><android.widget.TextView text="y" bounds="[5,5][5,50]"/></hierarchy>');
+  usage(() => boxes.convert("uiautomator", away, img), "invalid-dump", `catscan: invalid-dump: ${away} is not a uiautomator dump: no element on the screen (every frame is outside it or has no size) - try: save driver.getPageSource() of the UiAutomator2 session, or adb shell uiautomator dump, once the screen has loaded`);
+  // CDATA and comments between elements are not elements (the parser gives CDATA as { cdata }).
+  const cdataIos = write(d, "cd.xml", '<AppiumAUT><!-- x --><XCUIElementTypeWindow x="0" y="0" width="10" height="10"><![CDATA[y]]><XCUIElementTypeStaticText label="Hallo" x="1" y="1" width="5" height="2"/></XCUIElementTypeWindow></AppiumAUT>');
+  assert.deepEqual(boxes.convert("xcuitest", cdataIos, null).boxes.elements.map((e) => e.text), ["Hallo"]);
+  const cdataAndroid = write(d, "cd.uia.xml", '<hierarchy rotation="0"><!-- x --><![CDATA[y]]><android.widget.TextView text="Hallo" bounds="[1,1][5,3]"/></hierarchy>');
+  assert.deepEqual(boxes.convert("uiautomator", cdataAndroid, img).boxes.elements.map((e) => e.text), ["Hallo"]);
+  // The CLI exits 2, like every usage error, and writes nothing to stdout.
+  const r = require("child_process").spawnSync(process.execPath, [path.join(__dirname, "../../../bin/catscan.js"), "boxes", "uiautomator", noBounds, "--image", img], { encoding: "utf8" });
+  assert.equal(r.status, 2, r.stderr);
+  assert.equal(r.stdout, "");
+  assert.match(r.stderr, /invalid-dump/);
+});
+
+// Value: protects=an Appium XML page source saved with a UTF-8 BOM reads as the XML it is; fails_when=the '<' dispatch or the XML reader stops skipping a leading BOM, so the file falls to the debugDescription reader (invalid-dump); why_new=no TODO-115 fixture starts with a BOM; seam=none; no_claim=which editors or tools add the BOM
+test("converters: an Appium page source with a BOM reads as without it (TODO-115)", () => {
+  const d = dir();
+  const xmlText = fs.readFileSync(path.join(F, "shop.xcui.xml"), "utf8");
+  const bom = write(d, "bom.xcui.xml", `﻿\n  ${xmlText}`);
+  assert.deepEqual(boxes.convert("xcuitest", bom, null).boxes, boxes.convert("xcuitest", path.join(F, "shop.xcui.xml"), null).boxes);
+});
+
+// Value: protects=TODO-115 D7 (a hint is a shell command that names the dump and its screenshot exactly); fails_when=the apostrophe escape in arg() or the plain .xml case in pngFor() breaks; why_new=only a path with spaces was checked; seam=none; no_claim=shells other than /bin/sh
+test("converters: hint commands survive a shell for an apostrophe, shell metacharacters and a plain .xml dump (TODO-115 D7)", () => {
+  const d = dir();
+  const android = fs.readFileSync(path.join(F, "shop.uia.xml"));
+  const words = (fn) => {
+    let hint;
+    try { fn(); } catch (e) { hint = e.hint; }
+    assert.match(hint, /^catscan boxes /);
+    const r = require("child_process").spawnSync("/bin/sh", ["-c", `printf '%s\\n' ${hint.slice("catscan ".length)}`], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.split("\n").slice(0, -1);
+  };
+  const quoted = write(d, "Anna's $shots/settings.xcui.xml", android);
+  assert.deepEqual(words(() => boxes.convert("xcuitest", quoted, null)), ["boxes", "uiautomator", quoted, "--image", path.join(d, "Anna's $shots/settings.png")]);
+  const meta = write(d, "a&b;c(1)*.xcui.xml", android);
+  assert.deepEqual(words(() => boxes.convert("xcuitest", meta, null)), ["boxes", "uiautomator", meta, "--image", path.join(d, "a&b;c(1)*.png")]);
+  const plain = write(d, "plain.xml", android);
+  assert.deepEqual(words(() => boxes.convert("uiautomator", plain, null)), ["boxes", "uiautomator", plain, "--image", path.join(d, "plain.png")]);
+});
+
 test("converters: first non-empty field per format, leaf only on trees (D36, D38, D50, D51)", () => {
   const d = dir();
   const img = write(d, "s.png", png(100, 200));
