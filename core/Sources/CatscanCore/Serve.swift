@@ -29,7 +29,7 @@ public final class Server {
     }
 
     public func run(input: Int32 = 0) {
-        write(-1, JSONLine.encode(ReadyLine(visionTimeout: engine.visionTimeout, engine: engine.engineName, host: engine.host)))
+        write(-1, JSONLine.encode(ReadyLine(visionTimeout: engine.visionTimeout, engine: engine.engineName, host: engine.host, readCache: engine.readCache.capacity)))
         var buf = Data()
         var dropping = false // inside an oversized line
         var droppedHead = Data()
@@ -69,6 +69,10 @@ public final class Server {
         if dropping { respondOversized(seq, droppedHead); seq += 1 }
         else if !buf.isEmpty { handle(seq, buf); seq += 1 }
         group.wait()
+        // TODO-121: for the tests and bench/read-share.js; not a public interface.
+        if ProcessInfo.processInfo.environment["CATSCAN_READ_STATS"] == "1" {
+            FileHandle.standardError.write(Data("catscan-core: reads \(engine.readCache.reads), shared \(engine.readCache.shared)\n".utf8))
+        }
     }
 
     func respondOversized(_ seq: Int, _ head: Data) {

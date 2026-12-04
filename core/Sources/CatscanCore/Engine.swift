@@ -53,6 +53,8 @@ public final class Engine {
     /// Waits for one Vision request until the image's deadline. Tests replace it to see the deadline each tile waits
     /// on, or to time out a tile without racing the clock (TODO-047).
     var waitForVision: (DispatchSemaphore, DispatchTime) -> DispatchTimeoutResult = { $0.wait(timeout: $1) }
+    /// TODO-121: reads shared across requests; `serve --read-cache N` sets it, everything else reads every time.
+    public var readCache = ReadCache(capacity: 0)
 
     public static let defaultVisionTimeout: TimeInterval = 90
 
@@ -130,7 +132,7 @@ public final class Engine {
 
         // Decoded first: an unreadable input (exit 4) outranks an unsupported locale (exit 3).
         let decoded = decode(job)
-        guard case .success(let img) = decoded else {
+        guard case .success(let (img, digest)) = decoded else {
             if case .failure(let d) = decoded { env.error = d }
             env.verdict = "error"
             finish(&env)
@@ -236,7 +238,7 @@ public final class Engine {
         // TODO-067 D2: both reads share one image deadline, so the client's stall watchdog (vision timeout + slack) holds.
         let deadline = DispatchTime.now() + visionTimeout
         do {
-            lines = try recognize(img, languages: [language, "en-US"], locale: locale, deadline: deadline)
+            lines = try recognize(img, languages: [language, "en-US"], locale: locale, deadline: deadline, digest: digest)
         } catch {
             env.verdict = "error"
             env.error = error as? Diagnostic ?? Diagnostic("recognition-failed", "Vision failed: \(error.localizedDescription)")
@@ -247,7 +249,7 @@ public final class Engine {
         // check (D15: a warning, never a silent pass), not the other readers' findings.
         if job.command == "overlap", job.overlap?.stacked == true {
             do {
-                uncorrected = try recognize(img, languages: [language, "en-US"], locale: locale, correction: false, deadline: deadline)
+                uncorrected = try recognize(img, languages: [language, "en-US"], locale: locale, correction: false, deadline: deadline, digest: digest)
             } catch let d as Diagnostic where d.code == "vision-timeout" {
                 // TODO-032: the abandoned call may hold its thread; the error is what makes the client replace the core.
                 env.verdict = "error"
@@ -270,7 +272,7 @@ public final class Engine {
             let spaced = Untranslated.spacedLines(job.untranslated ?? UntranslatedJob(baseLocale: "en"), lines, locale: locale)
             if !spaced.isEmpty {
                 do {
-                    let second = try recognize(img, languages: [language, "en-US"], locale: locale, correction: false, deadline: deadline)
+                    let second = try recognize(img, languages: [language, "en-US"], locale: locale, correction: false, deadline: deadline, digest: digest)
                     if let l = Untranslated.unread(spaced, lines, by: second) {
                         throw Diagnostic(
                             "recognition-failed", "Vision's second read, without language correction, does not decide whether the line \"\(l.text)\" is a raw key.",
@@ -576,10 +578,15 @@ public final class Engine {
             + (job.video?.ranges ?? []).flatMap { group($0.present, $0.absent, $0.catalog, range: $0.key) }
     }
 
-    func decode(_ job: Job) -> Result<CGImage, Diagnostic> {
+    /// The image, and with the read cache on, the SHA-256 of the bytes it was decoded from (TODO-121 D3: one read of
+    /// the input, so a file rewritten between requests can never pair new bytes with another read's lines).
+    func decode(_ job: Job) -> Result<(CGImage, String?), Diagnostic> {
         let src: CGImageSource?
+        var digest: String? = nil
+        let sharing = readCache.capacity > 0
         if let data = job.image {
             src = CGImageSourceCreateWithData(data as CFData, nil)
+            if sharing { digest = ReadCache.digest(data) }
         } else if let path = job.path {
             var isDir: ObjCBool = false
             guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir) else {
@@ -595,7 +602,12 @@ public final class Engine {
             if stat(path, &st) == 0, st.st_mode & S_IFMT != S_IFREG {
                 return .failure(Diagnostic("input-unreadable", "Not a regular file: \(path)"))
             }
-            src = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil)
+            if sharing, st.st_size <= ReadCache.maxBytes, let data = try? Data(contentsOf: URL(fileURLWithPath: path)) {
+                src = CGImageSourceCreateWithData(data as CFData, nil)
+                digest = ReadCache.digest(data)
+            } else {
+                src = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil)
+            }
         } else {
             return .failure(Diagnostic("input-missing", "The request has neither image nor path."))
         }
@@ -626,15 +638,30 @@ public final class Engine {
         guard let img = decoded else {
             return .failure(Diagnostic("input-unreadable", "The image could not be decoded."))
         }
-        return .success(img)
+        return .success((img, digest))
     }
 
     /// Recognition defaults (spec 00) plus tiling for images longer than 4096 px (spec 01).
     /// `correction: false` is TODO-067's second read (D2): same tiling, merge and languages, and the caller passes the
     /// first read's `deadline`.
-    func recognize(_ original: CGImage, languages: [String], locale: String, correction: Bool = true, deadline given: DispatchTime? = nil) throws -> [RecognizedLine] {
-        var img = original
+    /// TODO-121 D2: with a digest and the cache on, a read with the same bytes and arguments is shared (`ReadCache`).
+    func recognize(_ original: CGImage, languages: [String], locale: String, correction: Bool = true, deadline given: DispatchTime? = nil, digest: String? = nil) throws -> [RecognizedLine] {
         let deadline = given ?? DispatchTime.now() + visionTimeout // one per image, shared by its tiles (TODO-032)
+        let read = { try self.read(original, languages: languages, locale: locale, correction: correction, deadline: deadline) }
+        guard let digest, readCache.capacity > 0 else { return try read() }
+        let key = ReadCache.Key(digest: digest, languages: languages, locale: locale, correction: correction)
+        return try readCache.lines(key, deadline: deadline, timeout: timeoutDiagnostic(), read: read)
+    }
+
+    func timeoutDiagnostic() -> Diagnostic {
+        Diagnostic(
+            "vision-timeout", "Vision did not finish reading the image in \(Video.fmt(visionTimeout)) s.",
+            hint: "rerun; on a slow host raise CATSCAN_VISION_TIMEOUT (seconds)")
+    }
+
+    func read(_ original: CGImage, languages: [String], locale: String, correction: Bool, deadline: DispatchTime) throws -> [RecognizedLine] {
+        var img = original
+        readCache.countRead()
         // The upscaled image must stay under the decode cap too.
         if img.width < 1000, img.width * img.height * 4 <= Engine.maxPixels, let up = Engine.scale(img, by: 2) {
             img = up
@@ -688,9 +715,7 @@ public final class Engine {
         }
         if waitForVision(done, deadline) == .timedOut {
             r.cancel()
-            throw Diagnostic(
-                "vision-timeout", "Vision did not finish reading the image in \(Video.fmt(visionTimeout)) s.",
-                hint: "rerun; on a slow host raise CATSCAN_VISION_TIMEOUT (seconds)")
+            throw timeoutDiagnostic()
         }
         try box.lock.withLock { box.value! }.get()
         return (r.results ?? []).compactMap { o in

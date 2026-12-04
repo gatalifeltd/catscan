@@ -14,7 +14,7 @@ npm install @catscan/core-js
 
 ## Library use
 
-`Server` keeps one `catscan serve` process and answers requests in order; it restarts the process if a Vision read times out.
+`Server` keeps one `catscan serve` process and answers requests in order; it restarts the process if a Vision read times out. Requests on the same image bytes and locale share one Vision read: `new Server({ readCache: n })` keeps the last `n` reads (default `CATSCAN_READ_CACHE`, else 64; `0` turns sharing off).
 
 ```js
 const { Server } = require("@catscan/core-js");

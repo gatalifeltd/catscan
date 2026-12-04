@@ -117,13 +117,26 @@ function splitBase(layout, rel) {
   return out;
 }
 
+/**
+ * TODO-122: a pseudo or longest-translation locale (`en-XA`, `ar-XB`, `en-XL`: a private-use XA-XZ region) is a
+ * locale folder when its language is known, so `fit --layout '{locale}/{screen}'` pairs it with the base screens.
+ */
+function privateUse(tag, known) {
+  const m = /^([A-Za-z]{2,3})[-_](X[A-Z])$/i.exec(tag);
+  return m && known.has(m[1].toLowerCase()) ? `${m[1].toLowerCase()}-${m[2].toUpperCase()}` : undefined;
+}
+
 /** {device, text_size, locale, screen} for a relative path, or null when it does not match (spec 27 "Layout", TODO-075, TODO-076). */
 function mapPath(layout, rel, known) {
   if (rel === null || layout === "none") return null;
-  for (const m of splitLayout(layout, rel)) {
-    if (!m.screen || !LOCALE_RE.test(m.locale)) continue;
-    const locale = known.get(m.locale.toLowerCase());
-    if (locale) return { device: m.device, text_size: m.text_size, locale, screen: m.screen };
+  const splits = splitLayout(layout, rel).filter((m) => m.screen && LOCALE_RE.test(m.locale));
+  // A known locale wins over a private-use one in every split, so `en-xl-home` under `{locale}-{screen}` stays
+  // locale en, screen xl-home, as before TODO-122; a private-use locale only maps a path no known locale did.
+  for (const lookup of [(t) => known.get(t.toLowerCase()), (t) => privateUse(t, known)]) {
+    for (const m of splits) {
+      const locale = lookup(m.locale);
+      if (locale) return { device: m.device, text_size: m.text_size, locale, screen: m.screen };
+    }
   }
   return null;
 }

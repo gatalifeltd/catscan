@@ -14,7 +14,7 @@ class UsageError extends Error {
 }
 
 const COMMANDS = ["check", "read", "untranslated", "video", "truncated", "overlap", "formats", "fit", "contrast", "boxes", "languages", "doctor", "serve", "results", "report", "pseudo"];
-const PSEUDO_VARIANTS = ["accent", "rtl", "tall"];
+const PSEUDO_VARIANTS = ["accent", "rtl", "tall", "longest"];
 // Commands that return one result per input and can write a results file (spec 27).
 const RUN_COMMANDS = ["check", "read", "untranslated", "video", "truncated", "overlap", "formats", "fit", "contrast"];
 // TODO-077 D10, D27: the commands that emit findings take --min-severity and --min-certainty.
@@ -116,6 +116,11 @@ const OPTIONS = {
   "--variant": { value: true, commands: ["pseudo"] },
   "--in-place": { value: false, commands: ["pseudo"] },
   "--force": { value: false, commands: ["pseudo"] },
+  // TODO-122: the longest-translation variant (D1, D3, D5, D9).
+  "--font": { value: true, commands: ["pseudo"] },
+  "--locales": { value: true, commands: ["pseudo"] },
+  "--script": { value: true, commands: ["pseudo"] },
+  "--picks": { value: true, commands: ["pseudo"] },
 };
 // Options not built yet: recognized, so they get a clear message instead of a typo suggestion (TODO-093 D3, D4).
 const PLANNED_OPTIONS = {
@@ -164,7 +169,7 @@ function parse(argv) {
     results: null, junit: null, gitlabCodequality: null, build: null, buildVersion: null, layout: null, expectLocales: null, expectLocalesFrom: null, expectScreens: null, device: null, expectDevices: null, textSize: null, expectTextSizes: null, out: null,
     report: null, reportImages: null, reportMaxEdge: null, imagesRoot: null,
     baseline: null, baselineIgnore: null, textRecord: null, allowIncomplete: false, prune: false, known: null,
-    expand: null, variant: null, inPlace: false, force: false,
+    expand: null, variant: null, inPlace: false, force: false, font: null, locales: null, script: null, picks: null,
     minSeverity: null, minCertainty: null, level: null, scale: null,
     pseudo: false, uncatalogued: false, kinds: null, dynamic: null, languages: null, currency: null, storefront: null, prices: null, rules: null,
     format: null, json: false, quiet: false, help: false, version: false,
@@ -243,7 +248,7 @@ function parse(argv) {
       case "--results": case "--build": case "--build-version": case "--layout": case "--expect-locales":
       case "--expect-locales-from": case "--expect-screens": case "--device": case "--expect-devices": case "--text-size": case "--expect-text-sizes": case "--out": case "--junit": case "--gitlab-codequality":
       case "--report": case "--report-images": case "--report-max-edge": case "--images-root":
-      case "--baseline": case "--baseline-ignore": case "--text-record": case "--expand": case "--variant":
+      case "--baseline": case "--baseline-ignore": case "--text-record": case "--expand": case "--variant": case "--font": case "--locales": case "--script": case "--picks":
       case "--kinds": case "--dynamic": case "--languages": case "--currency": case "--storefront": case "--prices": case "--rules":
       case "--min-severity": case "--min-certainty": case "--known": case "--device-profile": case "--orientation": case "--level": case "--scale": {
         const k = a.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
@@ -439,6 +444,10 @@ function validatePseudo(o) {
     const s = closest(o.variant, PSEUDO_VARIANTS);
     throw new UsageError("unknown-variant", `--variant must be ${PSEUDO_VARIANTS.join(", ")}, not ${o.variant}${s ? `; did you mean ${s}?` : ""}`, `--variant ${s || "accent"}`);
   }
+  // TODO-122 D9: accent-only and longest-only options.
+  const longestOnly = [["--font", o.font], ["--locales", o.locales], ["--script", o.script], ["--picks", o.picks]].filter(([, v]) => v !== null).map(([f]) => f);
+  if (o.variant === "longest" && o.expand !== null) throw new UsageError("option-not-valid", "--expand sets the accent variants' growth; --variant longest uses real translations as they are", "catscan pseudo locales/en.json --variant longest");
+  if (o.variant !== "longest" && longestOnly.length) throw new UsageError("option-not-valid", `${longestOnly.join(", ")} work${longestOnly.length === 1 ? "s" : ""} only with --variant longest`, `catscan pseudo locales/en.json --variant longest ${longestOnly[0]} <value>`);
   if (o.expand !== null) {
     if (!/^\d+$/.test(o.expand) || Number(o.expand) > 300) throw new UsageError("invalid-expand", `--expand must be a whole percent from 0 to 300, not ${o.expand}`, "--expand 40");
     o.expand = Number(o.expand);
@@ -622,4 +631,65 @@ function validate(o) {
   return o;
 }
 
-module.exports = { parse, UsageError, closest, editDistance, COMMANDS, RUN_COMMANDS, OPTIONS, PLANNED_OPTIONS, PLANNED_COMMANDS, LOCALE_RE, DEVICE_RE, TEXT_SIZE_RE, BASE_LAYOUTS, KINDS, DEFAULT_KINDS };
+// TODO-121: the image commands `--then` chains, and the options that pick and name a segment's inputs (D11, D19):
+// a segment inherits each of these from the previous one unless it gives it.
+const CHAIN_COMMANDS = ["check", "read", "untranslated", "truncated", "overlap", "formats", "fit", "contrast"];
+const INPUT_OPTIONS = ["--locale", "--layout", "--fallback", "--device", "--text-size", "--expect-locales", "--expect-locales-from", "--expect-screens", "--expect-devices", "--expect-text-sizes"];
+
+/**
+ * TODO-121 D8: argv split at each `--then`, or null when there is none. The value of a value option is never a
+ * separator, and after `--` every word is a path of that segment.
+ */
+function splitChain(argv) {
+  if (!argv.includes("--then")) return null;
+  const segments = [[]];
+  let ended = false;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    const seg = segments[segments.length - 1];
+    if (ended) { seg.push(a); continue; }
+    if (a === "--") { ended = true; seg.push(a); continue; }
+    if (a === "--then") { segments.push([]); continue; }
+    seg.push(a);
+    const name = ALIASES[a] || a;
+    if (a.startsWith("--") && !a.includes("=") && OPTIONS[name]?.value && i + 1 < argv.length) seg.push(argv[++i]);
+  }
+  // A --then that is an option value or a path after -- leaves one segment: a plain run, not a chain.
+  return segments.length > 1 ? segments : null;
+}
+
+/** The index of the `--` that ends argv's options, or argv.length; a `--` given as an option's value is not it. */
+function optionsEnd(argv) {
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--") return i;
+    if (a.startsWith("--") && !a.includes("=") && OPTIONS[ALIASES[a] || a]?.value) i++;
+  }
+  return argv.length;
+}
+
+/** The option words of argv before its optionsEnd, without the values they take. */
+function optionFlags(argv) {
+  const out = [];
+  for (let i = 0, end = optionsEnd(argv); i < end; i++) {
+    const a = argv[i];
+    if (!a.startsWith("-")) continue;
+    out.push(a);
+    if (a.startsWith("--") && !a.includes("=") && OPTIONS[ALIASES[a] || a]?.value) i++;
+  }
+  return out;
+}
+
+/** The words that give `name` in argv (`--locale de` or `--locale=de`), before any `--`. */
+function optionWords(argv, name) {
+  const out = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--") break;
+    if (a === name && OPTIONS[name]?.value) { out.push(a, argv[i + 1]); i++; } else if (a.startsWith(`${name}=`)) out.push(a);
+    else if (a.startsWith("--") && !a.includes("=") && OPTIONS[ALIASES[a] || a]?.value) i++;
+  }
+  return out;
+}
+
+module.exports = { parse, splitChain, optionWords, optionsEnd, optionFlags, CHAIN_COMMANDS, INPUT_OPTIONS, UsageError, closest, editDistance, COMMANDS, RUN_COMMANDS, OPTIONS, PLANNED_OPTIONS, PLANNED_COMMANDS, LOCALE_RE, DEVICE_RE, TEXT_SIZE_RE, BASE_LAYOUTS, KINDS, DEFAULT_KINDS };

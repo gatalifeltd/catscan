@@ -179,10 +179,10 @@ function markerAt(raw, line) {
   return null;
 }
 
-function listFiles(root, notes) {
+export function listFiles(root, notes, who = 'gpu-guard') {
   const r = spawnSync('git', ['-C', root, 'ls-files', '-z', '-co', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 1 << 28 });
   if (r.status === 0) return r.stdout.split('\0').filter(Boolean);
-  notes.push(`gpu-guard: no git file list (${(r.stderr || r.error?.message || 'git failed').split('\n')[0].trim()}); walking the tree`);
+  notes.push(`${who}: no git file list (${(r.stderr || r.error?.message || 'git failed').split('\n')[0].trim()}); walking the tree`);
   const out = [];
   const walk = (dir) => {
     for (const e of readdirSync(join(root, dir), { withFileTypes: true })) {

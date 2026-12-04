@@ -10,7 +10,7 @@ const [mode, dir] = process.argv.slice(2);
 const starts = path.join(dir, "starts");
 const n = (fs.existsSync(starts) ? Number(fs.readFileSync(starts, "utf8")) : 0) + 1;
 fs.writeFileSync(starts, String(n));
-process.stdout.write(JSON.stringify({ catscan: "0", id: null, protocol: mode === "protocol" ? 99 : 24, type: "ready" }) + "\n");
+process.stdout.write(JSON.stringify({ catscan: "0", id: null, protocol: mode === "protocol" ? 99 : 25, type: "ready" }) + "\n");
 let buf = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (d) => {

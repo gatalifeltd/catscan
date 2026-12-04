@@ -98,7 +98,7 @@ test("serve: ready line first, every request answered in order, malformed lines 
   assert.equal(await exited, 0);
 
   const ready = JSON.parse(lines[0]);
-  assert.deepEqual(ready, { catscan: ready.catscan, id: null, protocol: PROTOCOL, type: "ready", vision_timeout_s: 90, engine: "vision-accurate-rev3", host: ready.host });
+  assert.deepEqual(ready, { catscan: ready.catscan, id: null, protocol: PROTOCOL, type: "ready", vision_timeout_s: 90, engine: "vision-accurate-rev3", host: ready.host, read_cache: 64 });
   assert.deepEqual(Object.keys(ready.host).sort(), ["arch", "chip", "host_class", "macos", "vision_revision"]);
   const responses = lines.slice(1).map((l) => JSON.parse(l));
   assert.equal(responses.length, plan.length);

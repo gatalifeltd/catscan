@@ -2,6 +2,35 @@
 
 All notable changes to catscan, newest first. catscan was developed privately before its first public version; earlier versions are not listed.
 
+## [1.0.10] - 2026-12-04
+
+### Added
+- `--then` runs several checks on the same screenshots in one command (`catscan untranslated shots/de --locale de ... --then truncated --boxes shots/de --then formats`), and each image is read with Vision once instead of once per check. Each check prints what it prints alone and keeps its own `--results`, `--report` and `--junit` files; a check without paths takes the previous check's paths and input options; the exit code is the most severe check's. Every check is validated before any image is read. On 212 phone screenshots, `truncated`, `overlap` and `formats` as one chain made 2 Vision reads per image instead of 4 (overlap's stacked-text check needs its own read without language correction), with the same output.
+- A `serve` process shares Vision reads: a request on the same image bytes, locale and read kind as an earlier one gets its read instead of a new one, with the same result. The Playwright matchers on an unchanged page and MCP tools on the same file read it once. `CATSCAN_READ_CACHE=<n>` sets how many reads a process keeps (default 64), `0` turns sharing off; `new Server({ readCache })` in `@catscan/core-js`.
+- `catscan pseudo <base catalog> --variant longest` writes one more locale, `en-XL`, that holds for each key the widest real translation among the project's locales of one script (`ru-XL` for Cyrillic, `el-XL` for Greek). Capture the app once in `en-XL` and run `truncated` and `fit`: on a synthetic benchmark of 12 Latin locales, one `en-XL` run caught 91% of the cut and wrapped labels the 12 single-locale runs found (90% for Cyrillic), plus 6 rows that overflow only when every label takes its widest translation.
+- Width is measured, not counted: `--font <file>` uses the app's `.ttf`, `.otf` or `.ttc` advances, else a built-in width model. `--locales` limits the candidates, `--script` picks another script, `--picks <file>` records which locale each key came from.
+- Only safe text is picked: a translation whose placeholders, ICU variables or markup tags differ from the base is skipped and counted, `%d` and `%lld` count as different, and `.xcstrings` device variations and substitutions are checked too; an empty translation counts as none; plural forms follow the output locale's rules in `.xcstrings`, Android `<plurals>` and i18next `_one`/`_other` keys. A `%.*f` placeholder is one unit, so a plural form may leave it out but never keep only part of it, and an intentionally empty `zero` form stays empty.
+- No output or picks path replaces a real translation, the source strings, another String Catalog or the `--font` file, with or without `--force`; a rerun replaces its own output and picks file, also when a namespace is named like a language (`nav`, `id`, `it`). That includes its own output named like a language (`Nav.json`) while its strings are still ones the base and its sibling locales hold; a file named for one of the project's languages or its region (`de-AT.json` beside `de`) is never replaced. A folder given as `--out` is refused before any work, with the file path to pass; a String Catalog copy that no longer matches its input names the strings that differ, and the hint never deletes first.
+- A file beside the base that is no translation of it, an untranslated copy (`bak.json`) or a file whose keys are mostly not the base's (`new.json`), is left out and named in a warning with the `--locales` command that reads it anyway.
+- An Android `<plurals>` keeps its comments and item attributes in the generated catalog.
+- The Playwright example generates `en-XL.json` beside `en-XA.json` on every run.
+- The test-speedup skill finds four more causes of slow suites with a new script, `suite-time.mjs`: bytes sent into a page or over IPC as a JSON number array (40-50x slower than base64), one unit test file that sets the suite's wall time, a run time written in a test comment, and one test that walks every configuration on one worker. Durations come from Vitest's and Jest's own caches, so the scan needs no test run. Its budget mode fails a file that grows past its recorded duration, so a slow file is caught when it happens instead of in a comment that drifted.
+
+### Behavior changes
+- `exit-code` pseudo-out-folder: `catscan pseudo` with a folder as `--out` is refused before any work with `output-write-failed` (exit 2, usage) and `--out <folder>/<catalog file>` in the hint. Before, it exited 2 with `output-exists`, and with `--force` 4 at the write with the system's EISDIR text and a hint about folder permissions. Opt out: none; pass a file path.
+- `protocol` serve-protocol-25: `catscan-core serve` speaks protocol 25, takes `--read-cache <n>` and announces `read_cache` in its ready line. Opt out: none; upgrade a client that drives the core directly together with it.
+- `default-on` layout-private-use-locales: under `--layout '{locale}/{screen}'`, a folder named for a private-use region of a known language (`en-XL`, `en-XA`) is that locale's screens; before, those screens were skipped, so a run that has them can now turn red. Opt out: none; keep such screens outside the layout.
+- `cli` pseudo-namespace-layout: `catscan pseudo locales/en/ui.json` (a namespace named like a language tag) writes `locales/en-XA/ui.json` when `en` and another folder holding `ui.json` are language names (`src/en.json` beside `lib/en.json` stays flat); before, it was read as a flat catalog and written to `locales/en/en-XA.json`. Opt out: `--out <path>`.
+
+### Docs
+- The CLI reference has a section on several checks in one run; the README, the Maestro example and recipe, the pseudo and Playwright recipes and the catscan-adopt skill run their checks as one chain; the package READMEs say reads are shared.
+- The CLI reference and the pseudo-localization recipe have a section on the longest-translation locale: which locales take part, width, safe values, plurals, the picks file and the `fit` catalog template; the CI recipe names `en-XL` as the quick first signal where capturing every locale is costly; BENCHMARKS has the measurement.
+
+## [1.0.9] - 2026-12-03
+
+### Maintenance
+- Development dependencies only: the repository's own Jest test tooling resolves glob 15.0.0 and minimatch 11.0.10 through npm `overrides`, which clears the glob and minimatch advisories `npm audit` reported for it (GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). A test runs the real Jest through each place it calls glob or minimatch. The published packages and their dependencies do not change.
+
 ## [1.0.8] - 2026-12-03
 
 ### Added

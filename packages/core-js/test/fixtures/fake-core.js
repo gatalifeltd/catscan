@@ -3,7 +3,8 @@
 "use strict";
 // A stand-in for `catscan-core serve` (TODO-032 tests): node fake-core.js <mode> <log>.
 // Modes: hang-once (the first process never answers from a.png on), hang-all (no process answers anything),
-// vt (the first process answers a.png with vision-timeout, then keeps answering), ok (answers everything).
+// vt (the first process answers a.png with vision-timeout, then keeps answering), ok (answers everything),
+// die (every process exits at its first request; TODO-121 D13).
 const fs = require("fs");
 const readline = require("readline");
 const { PROTOCOL } = require("../../src/client");
@@ -23,6 +24,7 @@ let hung = false;
 readline.createInterface({ input: process.stdin }).on("line", (line) => {
   note(`req ${line}`);
   const req = JSON.parse(line);
+  if (mode === "die") process.exit(1);
   if (mode === "hang-all" || (mode === "hang-once" && first && req.path === "a.png")) hung = true;
   if (hung) return;
   const res = { id: req.id, verdict: "pass", path: req.path, pid: process.pid };

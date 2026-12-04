@@ -11,7 +11,7 @@ var VALUE_OPTIONS = ["--format", "--locale", "--present", "--absent", "--expect"
   "--base-locale", "--allow", "--boxes", "--reasons", "--device-profile", "--orientation", "--min-overlap", "--image", "--every", "--from", "--to", "--results", "--build",
   "--build-version", "--layout", "--expect-locales", "--expect-locales-from", "--expect-screens", "--device", "--expect-devices", "--text-size", "--expect-text-sizes", "--out", "--junit",
   "--gitlab-codequality", "--report", "--report-images", "--report-max-edge", "--images-root", "--baseline", "--baseline-ignore",
-  "--text-record", "--expand", "--variant", "--kinds", "--level", "--scale", "--known", "--languages", "--dynamic", "--currency", "--storefront", "--prices", "--rules",
+  "--text-record", "--expand", "--variant", "--font", "--locales", "--script", "--picks", "--kinds", "--level", "--scale", "--known", "--languages", "--dynamic", "--currency", "--storefront", "--prices", "--rules",
   "--min-severity", "--min-certainty"];
 
 /** The unsupported-node diagnostic line for a Node older than MIN_NODE, else null. */

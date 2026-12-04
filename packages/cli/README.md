@@ -33,9 +33,11 @@ catscan check <dragged path> --present "<a word you saw>"
 `PASS` and exit 0 mean catscan read it. Then point it at a folder of per-locale screenshots:
 
 ```bash
-catscan untranslated shots/de --locale de --base locales/en.json --catalog locales/de.json
-catscan truncated shots/de --locale de --boxes shots/de --report catscan-report.html
+catscan untranslated shots/de --locale de --base locales/en.json --catalog locales/de.json \
+  --then truncated --boxes shots/de --report catscan-report.html
 ```
+
+`--then` adds a check on the same screenshots and reads each one with Vision once.
 
 Exit 1 means a check failed or a finding gates the build, so the same commands work as a CI step.
 
@@ -43,7 +45,7 @@ Writing Playwright tests? Install [`@catscan/playwright`](https://www.npmjs.com/
 
 ## Commands
 
-`check`, `read`, `untranslated`, `truncated`, `overlap`, `formats`, `fit`, `contrast`, `video`, `pseudo`, `boxes`, `results`, `report`, `languages` and `doctor`. CI output: `--format github`, `--junit`, `--gitlab-codequality` and an offline HTML report.
+`check`, `read`, `untranslated`, `truncated`, `overlap`, `formats`, `fit`, `contrast`, `video`, `pseudo` (an accented pseudo locale, or `--variant longest`: each key's widest real translation as one locale), `boxes`, `results`, `report`, `languages` and `doctor`. CI output: `--format github`, `--junit`, `--gitlab-codequality` and an offline HTML report.
 
 ## Learn more
 

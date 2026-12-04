@@ -1,6 +1,6 @@
 {
   "name": "catscan",
-  "version": "1.0.8",
+  "version": "1.0.10",
   "description": "On-device visual checks for screenshots and video on macOS.",
   "license": "Apache-2.0",
   "repository": {
@@ -41,7 +41,7 @@
     "skills:check": "node scripts/skills-lint.mjs && node --test test/skills/*.test.mjs",
     "build": "swift build -c release --package-path core",
     "test": "npm run test:unit && npm run test:swift && npm run test:integration",
-    "test:unit": "node --test packages/core-js/test/*.test.js packages/mcp/test/*.test.js packages/playwright/test/*.test.js bench/test/*.test.js bench/overlap/lab/test/*.test.js scripts/test/*.test.mjs scripts/lab/test/*.test.mjs test/skills/runners/*.test.mjs && npm run test:types",
+    "test:unit": "node --test packages/core-js/test/*.test.js packages/mcp/test/*.test.js packages/playwright/test/*.test.js bench/test/*.test.js bench/overlap/lab/test/*.test.js scripts/test/*.test.mjs scripts/lab/test/*.test.mjs test/skills/runners/*.test.mjs test/deps/*.test.mjs && npm run test:types",
     "test:packages": "node --test packages/core-js/test/*.test.js packages/mcp/test/*.test.js packages/playwright/test/*.test.js && node scripts/pack-smoke.mjs && node --test test/upgrade/fixture.test.js",
     "test:swift": "swift test --package-path core",
     "test:integration": "node --test --test-concurrency=1 test/*.test.js",
@@ -68,5 +68,9 @@
     "jest": "30.5.2",
     "typescript": "7.0.2",
     "vitest": "5.1.0"
+  },
+  "overrides": {
+    "glob": "15.0.0",
+    "minimatch": "11.0.10"
   }
 }

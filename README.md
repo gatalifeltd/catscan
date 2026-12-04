@@ -39,6 +39,7 @@ catscan says in every result which reader read the screen: Vision first, [Tesser
 | Experimental: text under the camera cutout, rounded corners or home indicator, a one-line label that wraps, or a number split from its unit (`5` / `mg`, `9,99` / `€`) | [`catscan fit`](docs/cli.md#fit) with the phone's [`--device-profile`](docs/recipes/device-profile.md) (`fit --list-devices`) |
 | Low contrast, text over a busy image (experimental) | [`catscan contrast`](docs/cli.md#contrast) |
 | Hardcoded strings and labels too short for translation, before anything is translated | [`catscan pseudo`](docs/recipes/pseudo.md) and `--pseudo` |
+| Overflow in many locales from one capture: each key's widest real translation as one locale | [`catscan pseudo --variant longest`](docs/recipes/pseudo.md#one-run-for-many-locales-the-longest-translation) |
 | Screens that break at large system text | [`--text-size`](docs/recipes/large-text.md) |
 | A locale, screen or device missing from the run | [`--expect-locales`, `--expect-screens`, `--expect-devices`](docs/results.md#coverage) and the [HTML report](docs/report.md) |
 | Text that flashes by in a recording | [`catscan video`](docs/cli.md#video) |
@@ -54,8 +55,8 @@ catscan runs on Apple silicon Macs only. In Claude Code and Codex one install gi
 
 - **Claude Code** (CLI and the desktop app's Code tab): `claude plugin marketplace add gatalifeltd/catscan`, then `claude plugin install catscan@catscan`.
 - **Codex:** `codex plugin marketplace add gatalifeltd/catscan`, then `codex plugin add catscan@catscan`.
-- **Cursor:** [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=catscan&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjYXRzY2FuL21jcEAxLjAuOCJdfQ==) adds the server; copy the [rule file](examples/agents/cursor/catscan.mdc) to `.cursor/rules/` and the [skill folders](plugins/catscan/skills/). When the Cursor Marketplace lists the `catscan` plugin, that one install brings the server and the skills.
-- **VS Code:** the server: [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.8%2522%255D%257D), [Install in VS Code Insiders](https://vscode.dev/redirect?url=vscode-insiders%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.8%2522%255D%257D).
+- **Cursor:** [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=catscan&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjYXRzY2FuL21jcEAxLjAuMTAiXX0=) adds the server; copy the [rule file](examples/agents/cursor/catscan.mdc) to `.cursor/rules/` and the [skill folders](plugins/catscan/skills/). When the Cursor Marketplace lists the `catscan` plugin, that one install brings the server and the skills.
+- **VS Code:** the server: [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.10%2522%255D%257D), [Install in VS Code Insiders](https://vscode.dev/redirect?url=vscode-insiders%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522catscan%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540catscan%252Fmcp%25401.0.10%2522%255D%257D).
 - **Gemini CLI:** `gemini extensions install https://github.com/gatalifeltd/catscan` (the server and the screen-check text).
 - **Cline, Roo Code, Goose, OpenCode, Continue:** a config block for each in the [MCP recipe](docs/recipes/mcp.md#other-agents).
 
@@ -90,7 +91,7 @@ Keep the global version the same as the project's (`catscan --version`, `npx @ca
 
 - **CLI and CI:** `@catscan/cli`, as above ([`docs/cli.md`](docs/cli.md), [CI recipes](docs/recipes/ci.md)).
 - **Playwright tests:** `npm install --save-dev @catscan/playwright` ([recipe](docs/recipes/playwright.md)).
-- **Coding agents:** the `catscan` plugin brings the MCP server `npx -y @catscan/mcp@1.0.8` with the [agent skills](#agent-skills), the Gemini CLI extension brings it with the screen-check text; to set the server up by hand, see the [recipe](docs/recipes/mcp.md).
+- **Coding agents:** the `catscan` plugin brings the MCP server `npx -y @catscan/mcp@1.0.10` with the [agent skills](#agent-skills), the Gemini CLI extension brings it with the screen-check text; to set the server up by hand, see the [recipe](docs/recipes/mcp.md).
 
 ## First run
 
@@ -103,9 +104,11 @@ catscan check <dragged path> --present "<a word you saw>"
 `PASS` and exit 0 mean catscan read it. Then point it at a folder of per-locale screenshots:
 
 ```bash
-catscan untranslated shots/de --locale de --base locales/en.json --catalog locales/de.json
-catscan truncated shots/de --locale de --boxes shots/de --report catscan-report.html
+catscan untranslated shots/de --locale de --base locales/en.json --catalog locales/de.json \
+  --then truncated --boxes shots/de --report catscan-report.html
 ```
+
+`--then` adds a check on the same screenshots and reads each one with Vision once ([several checks in one run](docs/cli.md#several-checks-in-one-run)).
 
 The report is one offline page: a locale x screen matrix where a missing screenshot shows as `missing`, and the failing screenshots with their boxes drawn ([`docs/report.md`](docs/report.md)). Next: the recipe for your stack in [`docs/start-here.md`](docs/start-here.md).
 

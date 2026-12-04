@@ -43,6 +43,14 @@ test("layout: each pattern maps matching paths and rejects the rest", () => {
   assert.equal(m("{screen}/{locale}", "de.png"), null);
   assert.equal(m("{locale}/{screen}", null), null);
   assert.equal(m("none", "de/home.png"), null);
+  // A private-use region of a known language (pseudo and longest-translation locales) is a locale folder.
+  assert.deepEqual(m("{locale}/{screen}", "en-XL/home.png"), { device: null, text_size: null, locale: "en-XL", screen: "home" });
+  assert.deepEqual(m("{screen}.{locale}", "home.en-xa.png"), { device: null, text_size: null, locale: "en-XA", screen: "home" });
+  assert.equal(m("{locale}/{screen}", "xx-XL/home.png"), null);
+  assert.equal(m("{locale}/{screen}", "en-GB/home.png"), null);
+  // A known locale in any split wins: breakpoint names in a hyphen layout keep their pre-TODO-122 mapping.
+  assert.deepEqual(m("{locale}-{screen}", "en-xl-home.png"), { device: null, text_size: null, locale: "en", screen: "xl-home" });
+  assert.deepEqual(m("{locale}-{screen}", "de-XR-scan.png"), { device: null, text_size: null, locale: "de", screen: "XR-scan" });
   assert.equal(results.needsLocales("none", ["de/home.png"]), false);
   assert.equal(results.needsLocales("{locale}/{screen}", ["home.png", null]), false);
   assert.equal(results.needsLocales("{locale}/{screen}", ["de/home.png"]), true);

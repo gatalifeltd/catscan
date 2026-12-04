@@ -52,10 +52,10 @@ catscan reads the screenshots your tests already take, so check them in the same
 | What changed | Locales to capture |
 | --- | --- |
 | One locale's strings | That locale |
-| Layout, components, fonts | The base locale, the [pseudo locale](./pseudo.md), the language with the longest strings, and one locale per script you ship (for example Japanese and Arabic) |
+| Layout, components, fonts | The base locale, the [pseudo locale](./pseudo.md), the [longest-translation locale](./pseudo.md#one-run-for-many-locales-the-longest-translation) (`en-XL`, made from your own translations, one per script), and one locale per script you ship (for example Japanese and Arabic) |
 | A release candidate | Every locale |
 
-Pass `--expect-locales` the locales you chose (`--expect-locales de,ja,ar`), so a locale that did not arrive fails the job. [Changed-only review](#changed-only-review) keeps the reading short on the full run.
+On web suites, where a locale is one more page load, capture every locale anyway: `en-XL` adds a run, it does not replace them. Pass `--expect-locales` the locales you chose (`--expect-locales de,ja,ar`), so a locale that did not arrive fails the job. [Changed-only review](#changed-only-review) keeps the reading short on the full run.
 
 ## Changed-only review
 

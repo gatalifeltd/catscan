@@ -4,7 +4,7 @@
 // Binary launcher and `serve` client, shared by cli, mcp and playwright (spec 00).
 const { spawn, spawnSync, execFileSync } = require("child_process");
 
-const PROTOCOL = 24; // 2: catalog checks and inventory (spec 02); 3: untranslated (spec 17); 4: video (spec 07); 5: truncated (spec 06); 6: thumbnail (spec 18); 7: overlap (spec 12); 8: truncated overflow (TODO-036); 9: text_record (TODO-038); 10: pseudo (TODO-039); 11: overlap boxes and allow (TODO-046); 12: overlap occlusion, boxes panel and scrolls (TODO-049); 13: wrong_language (TODO-036 T2); 14: formats (TODO-036 T3); 15: uncatalogued (TODO-036 T4); 16: overlap stacked (TODO-067); 17: glyphs (TODO-036 T5); 18: fit (TODO-073); 19: fit orientation portrait-upside-down (TODO-073 D39); 20: fit wrapped and orphan (TODO-074); 21: contrast (TODO-054); 23: overlap geometry, stacked default-on (TODO-067 D17); 24: fit unit-split (TODO-117)
+const PROTOCOL = 25; // 2: catalog checks and inventory (spec 02); 3: untranslated (spec 17); 4: video (spec 07); 5: truncated (spec 06); 6: thumbnail (spec 18); 7: overlap (spec 12); 8: truncated overflow (TODO-036); 9: text_record (TODO-038); 10: pseudo (TODO-039); 11: overlap boxes and allow (TODO-046); 12: overlap occlusion, boxes panel and scrolls (TODO-049); 13: wrong_language (TODO-036 T2); 14: formats (TODO-036 T3); 15: uncatalogued (TODO-036 T4); 16: overlap stacked (TODO-067); 17: glyphs (TODO-036 T5); 18: fit (TODO-073); 19: fit orientation portrait-upside-down (TODO-073 D39); 20: fit wrapped and orphan (TODO-074); 21: contrast (TODO-054); 23: overlap geometry, stacked default-on (TODO-067 D17); 24: fit unit-split (TODO-117); 25: serve --read-cache, ready read_cache (TODO-121)
 
 const install = require("./install");
 
@@ -75,9 +75,18 @@ const STALL_SLACK_MS = 150_000;
  * when the oldest request gets no answer within the watchdog; the requests still pending are sent again.
  */
 class Server {
-  constructor({ bin = binaryPath(), jobs = 2, args = null, stallMs = null, stderr = (s) => process.stderr.write(s) } = {}) {
+  /**
+   * TODO-121 D24: Vision reads the process keeps for later requests on the same image bytes. CATSCAN_READ_CACHE sets
+   * the default (0: every request reads); anything but a whole number from 0 to 100000 keeps 64.
+   */
+  static readCacheDefault(env = process.env) {
+    const v = env.CATSCAN_READ_CACHE;
+    return v !== undefined && /^\d{1,6}$/.test(v) && Number(v) <= 100000 ? Number(v) : 64;
+  }
+
+  constructor({ bin = binaryPath(), jobs = 2, readCache = null, args = null, stallMs = null, stderr = (s) => process.stderr.write(s) } = {}) {
     this.bin = bin;
-    this.args = args || ["serve", "--jobs", String(jobs)];
+    this.args = args || ["serve", "--jobs", String(jobs), "--read-cache", String(readCache ?? Server.readCacheDefault())];
     this.stallOverride = stallMs;
     this.stderrOut = stderr;
     this.waiting = []; // { req, resolve, reject, since }

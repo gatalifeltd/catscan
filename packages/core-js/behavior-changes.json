@@ -2,6 +2,71 @@
   "schema": 1,
   "releases": [
     {
+      "version": "1.0.10",
+      "state": {
+        "protocol": 25,
+        "results_schema": [
+          1,
+          2
+        ],
+        "doctor_schema": "https://catscan.dev/schema/doctor-1.json",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "changes": [
+        {
+          "kind": "exit-code",
+          "id": "pseudo-out-folder",
+          "text": "`catscan pseudo` with a folder as `--out` is refused before any work with `output-write-failed` (exit 2, usage) and `--out <folder>/<catalog file>` in the hint. Before, it exited 2 with `output-exists`, and with `--force` 4 at the write with the system's EISDIR text and a hint about folder permissions.",
+          "opt_out": "none; pass a file path"
+        },
+        {
+          "kind": "protocol",
+          "id": "serve-protocol-25",
+          "text": "`catscan-core serve` speaks protocol 25, takes `--read-cache <n>` and announces `read_cache` in its ready line.",
+          "opt_out": "none; upgrade a client that drives the core directly together with it"
+        },
+        {
+          "kind": "default-on",
+          "id": "layout-private-use-locales",
+          "text": "under `--layout '{locale}/{screen}'`, a folder named for a private-use region of a known language (`en-XL`, `en-XA`) is that locale's screens; before, those screens were skipped, so a run that has them can now turn red.",
+          "opt_out": "none; keep such screens outside the layout"
+        },
+        {
+          "kind": "cli",
+          "id": "pseudo-namespace-layout",
+          "text": "`catscan pseudo locales/en/ui.json` (a namespace named like a language tag) writes `locales/en-XA/ui.json` when `en` and another folder holding `ui.json` are language names (`src/en.json` beside `lib/en.json` stays flat); before, it was read as a flat catalog and written to `locales/en/en-XA.json`.",
+          "opt_out": "`--out <path>`"
+        }
+      ]
+    },
+    {
+      "version": "1.0.9",
+      "state": {
+        "protocol": 24,
+        "results_schema": [
+          1,
+          2
+        ],
+        "doctor_schema": "https://catscan.dev/schema/doctor-1.json",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "changes": []
+    },
+    {
       "version": "1.0.8",
       "state": {
         "protocol": 24,

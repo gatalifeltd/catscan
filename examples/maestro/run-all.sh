@@ -172,22 +172,20 @@ for L in $(echo "$LOCALES" | tr , ' '); do
   fi
   set -- "$SHOTS"/*."$L".png
   [ -e "$1" ] || continue                                       # no screenshots: the report shows the locale as missing
-  # CI flags go on check, untranslated and truncated only; catscan report takes neither.
+  # One catscan run per locale: --then chains the checks, so each screenshot is read with Vision once. Each check
+  # writes its own results and JUnit file; the run exits with the most severe check's code. CI flags go on these
+  # checks only; catscan report takes neither.
   if [ -f "checks/$L.yaml" ]; then
-    rc=0
-    catscan check "$@" --layout "$LAYOUT" --device "$PLATFORM" --text-size "$TEXT_SIZE" --expect "checks/$L.yaml" \
-      --results "$OUT-check-$L.json" ${CATSCAN_FORMAT:+--format "$CATSCAN_FORMAT"} ${CATSCAN_JUNIT_DIR:+--junit "$JUNIT-check-$L.xml"} || rc=$?
-    keep "$rc"
+    set -- check "$@" --layout "$LAYOUT" --device "$PLATFORM" --text-size "$TEXT_SIZE" --expect "checks/$L.yaml" \
+      --results "$OUT-check-$L.json" ${CATSCAN_JUNIT_DIR:+--junit "$JUNIT-check-$L.xml"} --then untranslated
+  else
+    set -- untranslated "$@" --layout "$LAYOUT" --device "$PLATFORM" --text-size "$TEXT_SIZE"
   fi
   rc=0
-  catscan untranslated "$@" --layout "$LAYOUT" --device "$PLATFORM" --text-size "$TEXT_SIZE" --locale "$L" --base "$BASE" \
-    --catalog "$CATALOG" --results "$OUT-untranslated-$L.json" \
-    ${CATSCAN_FORMAT:+--format "$CATSCAN_FORMAT"} ${CATSCAN_JUNIT_DIR:+--junit "$JUNIT-untranslated-$L.xml"} || rc=$?
-  keep "$rc"
-  rc=0
-  catscan truncated "$@" --layout "$LAYOUT" --device "$PLATFORM" --text-size "$TEXT_SIZE" --locale "$L" --boxes "$SHOTS" \
-    --results "$OUT-truncated-$L.json" \
-    ${CATSCAN_FORMAT:+--format "$CATSCAN_FORMAT"} ${CATSCAN_JUNIT_DIR:+--junit "$JUNIT-truncated-$L.xml"} || rc=$?
+  catscan "$@" --locale "$L" --base "$BASE" --catalog "$CATALOG" --results "$OUT-untranslated-$L.json" \
+    ${CATSCAN_JUNIT_DIR:+--junit "$JUNIT-untranslated-$L.xml"} \
+    --then truncated --boxes "$SHOTS" --results "$OUT-truncated-$L.json" ${CATSCAN_JUNIT_DIR:+--junit "$JUNIT-truncated-$L.xml"} \
+    ${CATSCAN_FORMAT:+--format "$CATSCAN_FORMAT"} || rc=$?
   keep "$rc"
 done
 

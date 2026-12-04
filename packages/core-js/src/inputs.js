@@ -63,7 +63,16 @@ function collect(args, exts = IMAGE_EXT, { limit = Infinity } = {}) {
 const STDIN_MAX = 47 * 1024 * 1024;
 
 /** Reads one image from stdin, up to STDIN_MAX bytes; throws image-too-large beyond it. */
+// TODO-121 D12: a chain's segments share stdin, which can be read only once.
+// The outcome is kept, error too, so a later check never reads the tail an image-too-large left behind.
+let stdinRead = null;
 function readStdin() {
+  if (!stdinRead) { try { stdinRead = { bytes: readStdinOnce() }; } catch (e) { stdinRead = { error: e }; } }
+  if (stdinRead.error) throw stdinRead.error;
+  return stdinRead.bytes;
+}
+
+function readStdinOnce() {
   const chunks = [];
   let n = 0;
   const fd = 0;

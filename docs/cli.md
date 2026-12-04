@@ -15,9 +15,11 @@ catscan overlap <path...> [--boxes <file|dir>] [--min-overlap <share>] [--allow 
 catscan formats <path...> [--locale <code>] [--storefront <region> | --currency <ISO>] [--prices <file>] [--rules <list>] [--allow <file>]
 catscan fit <path...> [--device-profile <id|file>] [--orientation portrait|landscape-left|landscape-right] [--boxes <file|dir>] [--reasons <list>] [--base-locale <code>] [--catalog <file>]... [--allow <file>] [--fail-on-skip] [--experimental] [--layout <pattern>]
 catscan fit --list-devices [--json]
+catscan <check> <path...> [options] --then <check> [<path...>] [options] ...
 catscan contrast <path...> [--level AA|AAA] [--scale <n>] [--kinds <list>] [--boxes <file|dir>] [--allow <file>] [--locale <code>] --experimental
 catscan boxes <source> <dump> [--image <png>]
-catscan pseudo <catalog> [--out <path>] [--locale <tag>] [--expand <percent>] [--variant accent|rtl|tall] [--in-place] [--force] [--json]
+catscan pseudo <catalog> [--out <path>] [--locale <tag>] [--expand <percent>] [--variant accent|rtl|tall|longest] [--in-place] [--force] [--json]
+catscan pseudo <catalog> --variant longest [--locales <list>] [--script <name>] [--font <file>] [--picks <file>]
 catscan results merge <file.json...> --out <file.json> [--layout <pattern>] [--expect-locales <list> | --expect-locales-from <dir>] [--expect-screens <file>] [--expect-devices <list>] [--expect-text-sizes <list>] [--min-severity critical|major|minor] [--min-certainty high|medium|low] [--known <file>]
 catscan results validate <file.json> [--json]
 catscan results baseline <results.json> --out <baseline.json> [--allow-incomplete]
@@ -411,8 +413,7 @@ In JSON, each finding has `kind: "truncated"`, `reason`, `line`, `box`, `element
 `catscan pseudo` writes a pseudo-locale catalog (`en-XA`): every string expanded with accented filler words, accented and wrapped in `[` `]`. Build the app with it, capture the screens as usual, then check them with `--pseudo` and the base catalog:
 
 ```bash
-catscan untranslated shots/ --pseudo --catalog locales/en.json
-catscan truncated shots/ --pseudo --catalog locales/en.json
+catscan untranslated shots/ --pseudo --catalog locales/en.json --then truncated --pseudo --catalog locales/en.json
 ```
 
 Step by step for iOS, Android and the web: [`docs/recipes/pseudo.md`](recipes/pseudo.md).
@@ -431,9 +432,9 @@ Writes the pseudo catalog from a base catalog (`.strings`, `.xcstrings`, `string
 | Option | Effect |
 | --- | --- |
 | `--out <path>` | Where to write; required when the input path matches none of the layouts above (`output-path-unknown`). For an Android variant other than `debug`: `--out src/<variant>/res/values-en-rXA/strings.xml`. |
-| `--locale <tag>` | The pseudo locale. Default `en-XA` (`ar-XB` with `--variant rtl`), the CLDR pseudo regions. |
+| `--locale <tag>` | The pseudo locale. Default `en-XA` (`ar-XB` with `--variant rtl`), the CLDR pseudo regions; `en-XL` with `--variant longest` (`ru-XL`, `el-XL` by script). |
 | `--expand <percent>` | Minimum growth of each string, 0-300 (`invalid-expand` outside). Default 40, the growth of German and Finnish. Whole filler words overshoot on short strings (`Shop` -> `[Šhöp öñé]`), as short UI strings do in translation; a placeholder counts as 6 characters. |
-| `--variant accent\|rtl\|tall` | `accent` (default, the measured one): safe accent map. `rtl`: text wrapped in U+202E ... U+202C. `tall`: Vietnamese stacked vowels. An unknown name is `unknown-variant` naming the closest. |
+| `--variant accent\|rtl\|tall\|longest` | `accent` (default, the measured one): safe accent map. `rtl`: text wrapped in U+202E ... U+202C. `tall`: Vietnamese stacked vowels. `longest`: real translations, the widest per key ([The longest translation](#the-longest-translation)). An unknown name is `unknown-variant` naming the closest. |
 | `--in-place` | `.xcstrings` only: write the pseudo localization into the catalog itself (`in-place-required` without it). Every other locale stays as it was; the file is written in Xcode's layout. |
 | `--force` | Overwrite an existing output (`output-exists` without it). |
 | `--json` | Print the summary as one JSON object on stdout; diagnostics stay on stderr. |
@@ -450,6 +451,31 @@ next:
 ```
 
 With `--json`: `{ input, output, format, locale, variant, expand, transformed, skipped, placeholders, warnings, next, bytes }`, where `next` is a list of `{ step, command }`. Exit 0 when written, 2 on a usage error (each with a hint), 4 when the output cannot be written. There is no MCP tool for it: it writes build files, so agents run the CLI.
+
+### The longest translation
+
+`catscan pseudo <base catalog> --variant longest` writes one more locale, `en-XL`, that holds for each key the widest real translation among the project's locales of one script. Capture the app once in `en-XL` and check it with `truncated` and `fit`: a label that is cut or wraps in any of those locales is, in most cases, cut or wrapped there too, so one run stands in for many when the question is overflow. How many it catches is measured in [BENCHMARKS.md](./BENCHMARKS.md#longest-translation-locale). It is not a pseudo build: values carry no markers, so `--pseudo` does not apply.
+
+```bash
+catscan pseudo locales/en.json --variant longest --picks out/picks.json   # -> locales/en-XL.json
+catscan truncated shots/en-XL --boxes shots/en-XL --locale en-XL --catalog locales/en-XL.json
+catscan fit shots --boxes shots --layout '{locale}/{screen}' --reasons wrapped --experimental --catalog 'locales/{locale}.json'
+```
+
+- **Which locales:** the ones next to the base catalog in the layouts above (`locales/<lang>.json`, `locales/<lang>/<ns>.json`, `<lang>.lproj/`, `res/values-<lang>/`; every localization of an `.xcstrings`). The base competes too. Pseudo locales (`en-XA`, `ar-XB`, any `XA`-`XZ` region but `XK`, which apps use for Kosovo, and `qps-*`) never do, nor a name that is no language (`app.json`, `old/`, Android `values-car`), nor a file that is no translation of the base: an untranslated copy in another language (`bak.json` whose values are at least 90% the base's) or a file whose keys are mostly not the base's (`new.json` holding app settings). Those two are named in a `locales-excluded` warning whose hint reads them anyway with `--locales`. `--locales de,fr,pl` limits the set; ties go to the earlier one in that list, else alphabetical.
+- **One script per catalog:** a locale takes part when at least 90% of the letters in its values are of the catalog's script, by default the base catalog's own (Latin for English). The others are named in a `locales-excluded` warning with their share; build them their own catalog: `--script cyrillic` writes `ru-XL`, `--script greek` `el-XL`, any other script needs `--locale <lang>-XL`. Widths across scripts say nothing about each other's overflow, and Vision reads one script per run.
+- **Width, not letters:** the sum of glyph advances. With `--font <file>` (the app's `.ttf`, `.otf` or `.ttc`; WOFF is `font-not-supported`) the font's own advances, without shaping or kerning; without it a built-in width model by character class (narrow `i l t`, wide `m w`, capitals, digits, full-width CJK). A placeholder counts as 6 average letters. It needs no Vision and no macOS.
+- **Safe values only:** a translation whose placeholders differ from the base's (named and numbered ones as a set, unnumbered `%@` `%d` in order, type and argument size, so `%d` is not `%lld` and `%.*f` is not `%.1f`) or whose markup tags differ is skipped and counted (`placeholder-mismatch`, `markup-mismatch`), since a wrong `%@` crashes a format call. In an `.xcstrings`, every device variation is checked like the value, and each substitution against the base's substitution of that name, its argument and type included; a translation that lacks one of the base's substitutions is skipped too. Every other plural form may drop a placeholder (a `one` form without the count) but never add or retype one, and an ICU branch may not use a variable or tag the base never has. On Android a `formatted="false"` string only replaces another one (`placeholder-mismatch`), and a `<string>` and a `<plurals>` of one name are separate keys, as are an i18next `x` and its plural family `x_one`/`x_other`; i18next `_zero` stays its own key. A `*` width or precision and its value are one placeholder (`%.*f`), so a plural form may leave the whole placeholder out but never keep only part of it. A key no locale translates, or translates only with an empty value, keeps the base text and counts as untranslated; an empty `zero` form is a choice (show nothing for 0), so it keeps the translation and stays empty in the output.
+- **Plurals:** the output's plural forms follow the output locale's rules (`en-XL`: `one` and `other`; `ru-XL`: `one`, `few`, `many`, `other`) in `.xcstrings` variations and substitutions, Android `<plurals>` (edited in place, so comments and item attributes stay) and i18next `_one`/`_other` keys. Each comes from the picked locale's same form; `other` takes its widest form the output rules never select (Polish `many` for `en-XL`), so the text is real but may be the wrong grammatical form for the count.
+- **Back to the source:** `--catalog` with the longest catalog gives a cut line its `key`; `fit` takes a `{locale}` template (`'locales/{locale}.json'`, `'{locale}.lproj/Localizable.strings'`, the `.xcstrings` itself) so the base and `en-XL` screens each get their own text, and on Android, where the debug `values-en-rXL` folder fits no template, pairs elements by `id`; `--picks <file>` writes which locale each key came from, with its text (also in `--json` as `picks`), so a finding with no key is found by its text. Keep the picks file with the screenshots; do not write it next to the locale catalogs, where a bundler or a `{locale}` template would read it as a locale.
+- **Checking it:** `--locale en-XL` reads as `en` (a `locale-fallback` warning says so), and an `en-XL` folder is a locale under `--layout '{locale}/{screen}'` (as is any private-use `XA`-`XZ` region of a known language), so `fit wrapped` pairs it with the `en` screens.
+- **Output, layout and rerun:** the same paths and rules as the accent variant (`en-XL.json`, `en-XL.lproj`, `src/debug/res/values-en-rXL`, `--in-place` for `.xcstrings`, `--force`); a rerun replaces its own `-XL` localization in an `.xcstrings`, and a real locale is still `locale-exists`.
+
+```
+catscan pseudo: 77 keys, widest of 12 latin locales and en (de 26, tr 7, fr 7, it 7, cs 7, pl 5, ro 5, es 4, nl 3, en 2, fi 2, pt-BR 1, sv 1), width from the built-in model -> locales/en-XL.json (picks: out/picks.json)
+```
+
+Usage errors (exit 2, each with a hint): `no-candidate-locales` (no translated locale of the script next to the base, or a layout catscan cannot search; when the only files were left out as no translation, the hint reads them with `--locales`), `locale-not-found` (a `--locales` entry with no catalog; lists the ones found), `unknown-script` (closest name), `locale-required`, `font-not-readable`, `font-not-supported`, `invalid-catalog` and `catalog-not-found` (a sibling catalog that does not parse or read; leave its locale out with `--locales`), `picks-is-catalog` (`--picks` names the input, the output, the `--font` file or any existing real catalog; a rerun's own picks file is replaced with `--force`), `output-is-catalog` (the output path, from `--out` or `--locale`, holds a real translation, such as `locales/de.json` or `locales/de/errors.json`, the source strings in `values/`, `values-land/` or `Base.lproj`, a qualified Android folder such as `values-de-land/`, a file named for a locale in a pseudo-locale folder (`locales/en-XL/de.json`) when the base has no namespace of that name, or is the `--font` file; an earlier longest output named like a language (`Nav.json`) is replaced, since its strings all come from the base and its siblings, but a file named for one of the project's languages or its region (`de-AT.json` beside `de`), or in one of their folders, never is; for an `.xcstrings` run, its folder and file name do not count, only whether an existing file is a copy of the input apart from a pseudo output locale's strings, so a copy that holds a real `--locale` such as `it` is never replaced, and the message names the strings that differ; `--force` does not override either), `output-exists` (the `--picks` file exists; `--force` replaces it), `option-not-valid` (`--expand` with `longest`, or a `longest` option without it). The picks file is written before the catalog, so a failed picks write leaves no new catalog, and a failed catalog write removes the picks file. Warnings: `locales-excluded`, `few-locales` (fewer than two translated locales, so the run equals that locale), `stringsdict-skipped` (as for the accent variant: `.stringsdict` plurals are not read). With `--json`: `{ input, output, format, locale, variant, script, width, locales, base_locale, keys, picked, skipped, no_translation, excluded, picks, picks_file, warnings, next }`.
 
 ### Checks on pseudo screens
 
@@ -747,6 +773,30 @@ The first non-empty field in that order is the element's `text`. On tree dumps a
 
 **`max_lines`** (for `fit wrapped`): an integer of at least 1, the element's declared line limit; `max_lines: 1` is `declared` evidence. No dump states it: a game's own export or a hand edit adds it.
 
+## Several checks in one run
+
+`--then` runs several checks on the same screenshots in one command. The Vision read is most of a check's time, and each image is read once for the whole chain instead of once per check.
+
+```
+catscan untranslated shots/de --locale de --base locales/en.json --catalog locales/de.json \
+  --then truncated --boxes shots/de \
+  --then overlap --boxes shots/de \
+  --then formats --storefront DE
+```
+
+- Each check after `--then` is a full command line of `check`, `read`, `untranslated`, `truncated`, `overlap`, `formats`, `fit` or `contrast`, with that command's own options. `video` and the other commands run on their own.
+- A check takes the previous check's inputs: its paths and the options that pick and name them (`--locale`, `--layout`, `--fallback`, `--device`, `--text-size`, `--expect-locales`, `--expect-locales-from`, `--expect-screens`, `--expect-devices`, `--expect-text-sizes`). Paths or one of these options given to a check replace only that item (`--expect-locales` and `--expect-locales-from` are one item: either replaces both), so `--then formats shots/fr` keeps an inherited `--layout`, and `--then formats --locale fr` keeps the paths. The first check needs its paths. An image on stdin (`-`) is read once and given to every check.
+- Each check prints exactly what it prints alone, in order, with its own totals line. In text output a line `== catscan <command> <its arguments, with what it inherited> ==` comes before each check, since the result lines do not name their check; JSON lines carry `command`, and GitHub annotations name `catscan <command>`. `--format` (or `--json`) is one for the whole chain: given on any check, it applies to all.
+- The exit code is the most severe of the checks' codes, in the order 5, 4, 2, 3, 1, 0.
+- Under `--format github` each check prints its own annotations, and GitHub shows 10 error annotations per step, so a chain whose first check already has 10 shows only those; the job summary lists every check's findings. Run each check as its own step when every annotation must show.
+- Output files stay per check: give each check its own `--results`, `--report`, `--junit` or `--gitlab-codequality` file. A file one check writes and another check writes or reads is a usage error.
+- Every check is validated, its catalog, boxes, expect, baseline and known files read, before any image is read: a usage error anywhere is exit 2 with no Vision time spent, and the error names the check (`check 3 of the chain (overlap): ...`).
+- Reads are shared when the image bytes, the locale and the read kind are the same, so checks with different `--locale` values each read the image in their locale. `overlap` and the rare `untranslated` second read without language correction share one read too. The Tesseract fallback and `video` frames are read per check.
+- The chain keeps up to two reads per image (at most 8192 reads); a chain over more than 4096 images reads some of them again. Kept reads add no measurable memory: the core's peak was 1.34 GB for the separate runs and 1.35 GB for the chain on 247 phone screenshots.
+- Measured on 212 phone screenshots in six Vision locales (Apple M5, macOS 27.2.1): `truncated`, `overlap` and `formats` as one chain made 2 Vision reads per image instead of 4, with the same output byte for byte. The second read is `overlap`'s: its stacked-text check (on by default) compares a read without language correction with the corrected one, so that read cannot be shared with the corrected read the other checks use.
+
+The same sharing works without `--then` wherever one `serve` process gets several requests: the Playwright matchers on an unchanged page (the same screenshot bytes), and the MCP tools called on the same file. `CATSCAN_READ_CACHE=<n>` sets how many reads such a process keeps (default 64); `CATSCAN_READ_CACHE=0` turns sharing off.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -786,6 +836,10 @@ Setup per CI service: [`docs/recipes/ci.md`](recipes/ci.md); ready-to-copy files
 | `baseline-unapproved` | warning | The baseline was never approved with `catscan results baseline`; every cell needs review. |
 | `baseline-incomplete` | `results baseline`, exit 1 | One line per cell that cannot be approved (error, needs-reader, unsupported, missing, ambiguous, no text record); `--allow-incomplete` approves anyway. |
 | `baseline-ignore-unreadable`, `baseline-ignore-invalid` | usage error (2) | The `--baseline-ignore` file cannot be read, or a line is not a valid regular expression. |
+| `then-command` | usage error (2) | `--then` is followed by no command, or by one a chain cannot run (`video`, `results`, ...). The hint is `catscan video <its arguments>` for a video, or the closest command. |
+| `then-paths` | usage error (2) | The first check of a chain has no paths. |
+| `then-format` | usage error (2) | Two checks of a chain ask for different output formats; give one `--format` on the first check. |
+| `then-file-reuse` | usage error (2) | A file one check of a chain writes (`--results`, `--report`, `--junit`, `--gitlab-codequality`) is also written or read by another; the hint is that check as its own command after the chain. |
 | `short-check-text` | warning | The check string is short; it matches whole words only. |
 | `locale-fallback` | warning | The `--locale` tag is not in the language table, so a shorter tag or the language subtag was used (`en-GB` -> `en`, `pt-PT` -> `pt-BR`). The hint names the code that matches exactly. |
 | `language-not-in-table` | warning | Vision on this Mac reads a language this catscan does not know yet; it is used by its Vision code, and checks in its script are not guarded. Upgrade catscan for its script rules. |
@@ -877,7 +931,7 @@ Setup per CI service: [`docs/recipes/ci.md`](recipes/ci.md); ready-to-copy files
 | `catalog-locale-unknown` | warning | `--expect-locales-from`: a catalog file's locale cannot be read from its content (`.xcstrings`, an `.arb` `@@locale`, a `.po` `Language:` header), name or folder ([results.md](./results.md#coverage)); it was skipped. `doctor` fails its `catalogs` row. |
 | `mixed-versions` | warning | `results merge`: the shards come from different catscan versions. |
 | `results-write-failed` | output error | The results file cannot be written (exit 4); the previous file, if any, is kept. |
-| `output-write-failed` | output error | `catscan pseudo` cannot write the pseudo catalog (exit 4). The hint says to check that the folder is writable or pass `--out <path>`. |
+| `output-write-failed` | output error | `catscan pseudo` cannot write the pseudo catalog (exit 4); the hint says to check that the folder is writable or pass `--out <path>`. A folder given as `--out` is refused before any work (exit 2), with the command that passes the catalog file inside it. |
 | `results-unreadable` | input error | `results merge` or `validate`: a results file cannot be read (exit 4). |
 | `results-invalid` | input error | A results file breaks the schema or its consistency rules; one line per violation with its JSON pointer (`validate` exit 1, `merge` exit 4). |
 | `results-build-mismatch`, `results-layout-mismatch` | usage error | `results merge`: the shards differ in `run.build` or layout (exit 2); pass `--layout` for the last. |
@@ -1004,7 +1058,7 @@ catscan check shots/el --locale el --present "Συνέχεια"
 
 A long-lived process for integrations (Playwright, MCP): JSON Lines over stdin and stdout.
 
-1. The first line is `{"catscan":"<version>","id":null,"protocol":24,"type":"ready","vision_timeout_s":90,"engine":"vision-accurate-rev3","host":{...}}` (`host` as in the envelope). Clients wait for it and refuse a different `protocol` with `serve-protocol-mismatch`.
+1. The first line is `{"catscan":"<version>","id":null,"protocol":25,"type":"ready","vision_timeout_s":90,"engine":"vision-accurate-rev3","host":{...},"read_cache":64}` (`host` as in the envelope; `read_cache` protocol 25). Clients wait for it and refuse a different `protocol` with `serve-protocol-mismatch`.
 2. Each request is one line:
 
    ```json
@@ -1030,6 +1084,8 @@ A long-lived process for integrations (Playwright, MCP): JSON Lines over stdin a
 5. Requests are answered in order. Several `serve` processes can run side by side; one per test worker is the expected use.
 6. The process exits when stdin closes. On SIGINT or SIGTERM it stops any running Tesseract and removes its temporary files, then exits by that signal.
 7. After a `vision-timeout` response, restart `serve`: the abandoned Vision read may keep a thread busy for the life of the process. `Server` in `@catscan/core-js` does this, and also replaces a process that stops answering ([Diagnostic codes](#diagnostic-codes), `core-timeout`).
+
+`serve --read-cache <n>` (protocol 25; default 64, `0` off) keeps the Vision reads of the last `n` image and read-setting pairs: a later request whose image has the same bytes (a file is read once, hashed and decoded from those bytes; a file over 256 MB is not shared), the same locale and the same read kind gets the same lines instead of a new read, and a request whose read is already running waits for it. Every check's result is the same as from a fresh read. `Server` in `@catscan/core-js` and `catscan serve` pass `CATSCAN_READ_CACHE` or 64.
 
 `catscan serve` runs the binary's `serve` directly. The Node client is `Server` in `@catscan/core-js`. An envelope whose `error.code` is `vision-languages-failed` is an internal error (exit 5), not an input error, although its verdict is `error`; serve consumers use `isInternal()` from `@catscan/core-js` to map it.
 

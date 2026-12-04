@@ -3,7 +3,8 @@
 // catscan-core: the Swift binary behind @catscan/cli. Recognition, rules and JSON Lines only;
 // the Node layer owns argument parsing, rendering and the exit code (spec 00).
 //
-//   catscan-core serve [--jobs N]   JSON Lines requests on stdin, one response per line on stdout
+//   catscan-core serve [--jobs N] [--read-cache N]   JSON Lines requests on stdin, one response per line on stdout;
+//                                   --read-cache keeps N Vision reads for later requests on the same bytes (TODO-121)
 //   catscan-core version [--json]   catscan version, macOS version and the Vision request revision
 //   catscan-core languages          the language table against this Mac's Vision, as JSON (spec 04)
 //   catscan-core doctor [--expect-locales a,b]   version, host and the Tesseract fallback, as JSON (spec 03;
@@ -14,7 +15,7 @@ import Foundation
 let args = Array(CommandLine.arguments.dropFirst())
 
 func usage() -> Never {
-    FileHandle.standardError.write(Data("usage: catscan-core serve [--jobs N] | version [--json] | languages | doctor [--expect-locales a,b]\n".utf8))
+    FileHandle.standardError.write(Data("usage: catscan-core serve [--jobs N] [--read-cache N] | version [--json] | languages | doctor [--expect-locales a,b]\n".utf8))
     exit(2)
 }
 
@@ -25,12 +26,19 @@ case "serve":
         guard i + 1 < args.count, let n = Int(args[i + 1]), n >= 1, n <= 16 else { usage() }
         jobs = n
     }
+    var readCache = 64
+    if let i = args.firstIndex(of: "--read-cache") {
+        guard i + 1 < args.count, let n = Int(args[i + 1]), n >= 0, n <= 100_000 else { usage() }
+        readCache = n
+    }
     Tesseract.cleanUpOnSignals()
     if let v = ProcessInfo.processInfo.environment["CATSCAN_VISION_TIMEOUT"],
         Engine.visionTimeout(["CATSCAN_VISION_TIMEOUT": v]) == Engine.defaultVisionTimeout, Double(v) != Engine.defaultVisionTimeout {
         FileHandle.standardError.write(Data("catscan-core: CATSCAN_VISION_TIMEOUT=\(v) is not a positive number of seconds; using \(Int(Engine.defaultVisionTimeout))\n".utf8))
     }
-    Server(engine: Engine(), jobs: jobs).run()
+    let engine = Engine()
+    engine.readCache = ReadCache(capacity: readCache)
+    Server(engine: engine, jobs: jobs).run()
 case "version", "--version":
     let e = Engine()
     if args.contains("--json") {

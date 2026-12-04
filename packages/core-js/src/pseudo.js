@@ -33,6 +33,8 @@ function mapOf(from, to) {
 }
 
 const usage = (code, message, hint) => new UsageError(code, message, hint);
+/** A path as one shell word, so a hint command works when pasted (TODO-125 D11, D16). */
+const sh = (p) => (/^[\w@%+=:,./-]+$/.test(p) ? p : `'${String(p).replace(/'/g, "'\\''")}'`);
 
 // ---- tokens -----------------------------------------------------------------------------------------
 // A token is { t: "text", s } (transformed), { t: "keep", s, ph?, w } (copied; ph: a placeholder; w: visible
@@ -268,13 +270,15 @@ function stringsSpans(text, skipped) {
   for (;;) {
     skip();
     if (i >= text.length) break;
-    literal();
+    const keyAt = i;
+    const k = literal();
+    const key = k ? text.slice(k[0], k[1]) : text.slice(keyAt, i); // TODO-122: the longest variant pairs values by key
     skip();
     if (text[i] === "=") {
       i++;
       skip();
       const span = literal();
-      if (span) spans.push(span); else bump(skipped, "unquoted");
+      if (span) spans.push([span[0], span[1], key]); else bump(skipped, "unquoted");
       skip();
     } else bump(skipped, "key-only");
     i++; // the `;`, which the loader has checked
@@ -323,8 +327,12 @@ function attrsOf(s) {
   return a;
 }
 
-/** Text spans of `<string>` and of `<item>` in `<plurals>` / `<string-array>`, each with its `formatted`. */
-function androidSpans(text, skipped) {
+/**
+ * Text spans of `<string>` and of `<item>` in `<plurals>` / `<string-array>`, each with its `formatted`, `key`
+ * (the `name`), `quantity` or `index`. With `containers`, the `<plurals>` and `<string-array>` contents too
+ * (`container: "plurals"`), which the longest variant rewrites whole (TODO-122 D6).
+ */
+function androidSpans(text, skipped, containers = false) {
   const spans = [];
   const stack = [];
   let i = 0;
@@ -340,7 +348,8 @@ function androidSpans(text, skipped) {
     const [whole, closing, name, attrText, selfClose] = m;
     if (closing) {
       const f = stack.pop();
-      if (f && f.target) spans.push({ start: f.contentStart, end: i, formatted: f.formatted });
+      if (f && f.target) spans.push({ start: f.contentStart, end: i, formatted: f.formatted, key: f.key, quantity: f.quantity, index: f.index });
+      else if (f && f.container && containers && !f.off) spans.push({ start: f.contentStart, end: i, formatted: f.formatted, key: f.key, container: f.name });
     } else if (!selfClose) {
       const attrs = attrsOf(attrText);
       const parent = stack[stack.length - 1];
@@ -352,7 +361,12 @@ function androidSpans(text, skipped) {
       else if (depth === 1 && (name === "plurals" || name === "string-array")) container = true;
       else if (depth === 2 && name === "item" && parent.container) target = !parent.off;
       if ((target || container) && off) { bump(skipped, "translatable-false"); target = false; }
-      stack.push({ name, target, container, off: off || parent?.off, formatted, contentStart: i + whole.length });
+      const item = depth === 2 && parent?.container;
+      const index = item ? parent.items++ : undefined;
+      stack.push({
+        name, target, container, off: off || parent?.off, formatted, contentStart: i + whole.length, items: 0,
+        key: item ? parent.key : attrs.name, quantity: item ? attrs.quantity : undefined, index,
+      });
     }
     i += whole.length;
   }
@@ -492,6 +506,13 @@ function spans(format, text) {
 
 const LOCALE_NAME = /^[a-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$/;
 
+let languageNames = null;
+/** `de`, `pt-BR`, `sr-Latn`: the first subtag names a language ICU knows (not app.json, old/, dev/). */
+function isLanguage(tag) {
+  languageNames ??= new Intl.DisplayNames("en", { type: "language", fallback: "none" });
+  try { return languageNames.of(tag.split(/[-_]/)[0]) !== undefined; } catch { return false; }
+}
+
 /** `en-XA` -> `en-rXA`; anything else -> `b+` form (Android resource qualifiers). */
 function androidQualifier(locale) {
   const p = locale.split("-");
@@ -500,12 +521,30 @@ function androidQualifier(locale) {
   return `b+${p.join("+")}`;
 }
 
+/**
+ * i18next JSON layout: "flat" (locales/en.json), "namespaced" (locales/en/<ns>.json) or null. A namespace that looks
+ * like a language tag (locales/en/ui.json) is namespaced when another locale folder holds the same file (TODO-122).
+ */
+function jsonLayout(file) {
+  const dir = path.dirname(file), base = path.basename(file), parent = path.basename(dir), root = path.dirname(dir);
+  const flat = LOCALE_NAME.test(path.basename(base, path.extname(base)));
+  if (!LOCALE_NAME.test(parent)) return flat ? "flat" : null;
+  if (!flat) return "namespaced";
+  // TODO-124 F2: src/en.json beside lib/en.json is flat; only language folders make a namespace (src/ and bin/ are both
+  // ICU languages, a known ambiguity, D5).
+  if (!isLanguage(parent)) return "flat";
+  let names = [];
+  try { names = fs.readdirSync(root); } catch { /* best effort */ }
+  return names.some((n) => n !== parent && LOCALE_NAME.test(n) && isLanguage(n) && fs.existsSync(path.join(root, n, base))) ? "namespaced" : "flat";
+}
+
 /** The default output path for each layout in the spec, or null. */
 function defaultOutput(file, format, locale) {
   const dir = path.dirname(file), base = path.basename(file), parent = path.basename(dir);
   if (format === "json") {
-    if (LOCALE_NAME.test(path.basename(base, path.extname(base)))) return path.join(dir, locale + path.extname(base));
-    if (LOCALE_NAME.test(parent)) return path.join(path.dirname(dir), locale, base);
+    const layout = jsonLayout(file);
+    if (layout === "flat") return path.join(dir, locale + path.extname(base));
+    if (layout === "namespaced") return path.join(path.dirname(dir), locale, base);
     return null;
   }
   if (format === "strings") return /\.lproj$/i.test(parent) ? path.join(path.dirname(dir), `${locale}.lproj`, base) : null;
@@ -547,7 +586,8 @@ const SETUP = {
  */
 function generate(o) {
   const variant = o.variant ?? "accent";
-  const locale = o.locale ?? (variant === "rtl" ? "ar-XB" : "en-XA");
+  const longest = variant === "longest" ? require("./longest") : null; // TODO-122; lazy: longest.js requires this file
+  let locale = o.locale ?? (variant === "rtl" ? "ar-XB" : "en-XA");
   const expand = o.expand ?? 40; // German and Finnish run 30-40% longer than English (spec T1)
   const file = o.file;
   // The loader's own errors (missing file, unknown format, invalid file with line) are reused unchanged.
@@ -560,11 +600,24 @@ function generate(o) {
   const encoding = format === "xcstrings" || format === "json" ? { bom: Buffer.alloc(0), enc: "utf8" } : encodingOf(buf);
   const text = catalog.decode(buf, file, format === "strings");
   if (buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) encoding.bom = buf.subarray(0, 3);
+  let script = null;
+  if (longest) {
+    script = longest.chooseScript(format, text, file, o.script);
+    locale = o.locale ?? longest.defaultLocale(script, file);
+  }
 
   let output = o.out ?? defaultOutput(file, format, locale);
   if (output === null) {
     const want = { json: "locales/en.json or locales/en/<namespace>.json", strings: "<lang>.lproj/<name>.strings", android: "src/<source-set>/res/values/<name>.xml" }[format];
     throw usage("output-path-unknown", `${file} is not in a layout catscan knows (${want}); say where the ${locale} catalog goes`, `catscan pseudo ${file} --out <path>`);
+  }
+  // TODO-125 F21 (D1, D11): a folder is refused before any work, with the file inside it to pass instead.
+  let outStat = null;
+  try { outStat = o.out ? fs.statSync(output) : null; } catch { /* a new file */ }
+  if (outStat?.isDirectory()) {
+    const name = path.basename(defaultOutput(file, format, locale) ?? `${locale}${path.extname(file)}`);
+    const flags = [variant !== "accent" ? `--variant ${variant}` : "", o.locale ? `--locale ${o.locale}` : "", o.script ? `--script ${o.script}` : ""].filter(Boolean).join(" ");
+    throw usage("output-write-failed", `--out ${output} is a folder; it takes the path of the ${locale} catalog file`, `catscan pseudo ${sh(file)}${flags ? ` ${flags}` : ""} --out ${sh(path.join(output, name))}`);
   }
   if (o.inPlace && format !== "xcstrings") {
     throw usage("option-not-valid", `--in-place works only with .xcstrings; ${file} is ${format === "android" ? "strings.xml" : format === "json" ? "i18next JSON" : ".strings"} and gets its own pseudo file`, `catscan pseudo ${file}`);
@@ -580,7 +633,8 @@ function generate(o) {
   if (format !== "xcstrings" && same) {
     throw usage("output-is-input", `the pseudo catalog would overwrite its input ${file}`, `catscan pseudo ${file} --locale en-XA (or --out <path>)`);
   }
-  if (format === "xcstrings") realLocale(text, file, locale);
+  // TODO-122 D2: a rerun regenerates its own -XL localization; a real locale is still refused.
+  if (format === "xcstrings" && !(longest && longest.isPseudoLocale(locale))) realLocale(text, file, locale);
   if (!(format === "xcstrings" && same) && fs.existsSync(output) && !o.force) {
     throw usage("output-exists", `${output} already exists`, `catscan pseudo ${file} --force (or --out <path>)`);
   }
@@ -593,20 +647,27 @@ function generate(o) {
     throw usage("already-pseudo", `${pseudoCount} of ${values.length} strings in ${file} are already bracketed and accented; this looks like a pseudo catalog`, "pass the base catalog, such as locales/en.json");
   }
 
-  const stats = { transformed: 0, skipped: {}, placeholders: 0 };
-  let result;
-  if (format === "xcstrings") result = xcstrings(text, ctx, stats);
-  else if (format === "json") result = rewrite(text, jsonSpans(text).map(([start, end]) => ({ start, end })), ctx, stats);
-  else if (format === "strings") result = rewrite(text, stringsSpans(text, stats.skipped).map(([start, end]) => ({ start, end })), ctx, stats);
-  else result = rewrite(text, androidSpans(text, stats.skipped), ctx, stats);
-
   const warnings = [];
   let siblings = [];
   try { siblings = fs.readdirSync(path.dirname(file)); } catch { /* the catalog was readable; a listing is best effort */ }
   const dicts = siblings.filter((f) => f.toLowerCase().endsWith(".stringsdict"));
   if (dicts.length) {
-    warnings.push({ code: "stringsdict-skipped", message: `${dicts.join(", ")} next to ${path.basename(file)} ${dicts.length === 1 ? "is" : "are"} not transformed; catscan does not read .stringsdict, so ${dicts.length === 1 ? "its" : "their"} plural strings stay in the base language`, hint: "move the plurals into a String Catalog (.xcstrings)" });
+    warnings.push({ code: "stringsdict-skipped", message: `${dicts.join(", ")} next to ${path.basename(file)} ${dicts.length === 1 ? "is" : "are"} not ${longest ? "read" : "transformed"}; catscan does not read .stringsdict, so ${dicts.length === 1 ? "its" : "their"} plural strings stay in the base language`, hint: "move the plurals into a String Catalog (.xcstrings)" });
   }
+
+  const stats = { transformed: 0, skipped: {}, placeholders: 0 };
+  let result;
+  if (longest) {
+    const b = longest.build({ file, format, text, locale, script, font: o.font, locales: o.locales, output, picks: o.picks, force: o.force });
+    const r = { input: file, output, format, locale, variant, stats: b.stats, warnings: [...warnings, ...b.warnings], picksFile: o.picks ?? null, bytes: encode(b.text, encoding) };
+    r.next = longest.next(r, SETUP[format](locale));
+    return r;
+  }
+  if (format === "xcstrings") result = xcstrings(text, ctx, stats);
+  else if (format === "json") result = rewrite(text, jsonSpans(text).map(([start, end]) => ({ start, end })), ctx, stats);
+  else if (format === "strings") result = rewrite(text, stringsSpans(text, stats.skipped).map(([start, end]) => ({ start, end })), ctx, stats);
+  else result = rewrite(text, androidSpans(text, stats.skipped), ctx, stats);
+
   return {
     input: file, output, format, locale, variant, expand,
     transformed: stats.transformed, skipped: stats.skipped, placeholders: stats.placeholders,
@@ -617,15 +678,27 @@ function generate(o) {
 
 /** Atomic, so a failed write never truncates the catalog an `--in-place` run rewrites. */
 function write(r) {
-  fs.mkdirSync(path.dirname(r.output), { recursive: true });
-  // Only the `--in-place` catalog follows a symlink to its target; any other output keeps writeAtomic's guard
-  // against a planted symlink.
-  const target = sameFile(r.output, r.input) ? fs.realpathSync(r.output) : r.output;
-  writeAtomic(target, r.bytes, "output-write-failed", "the pseudo catalog", "check that the folder is writable, or pass --out <path>");
+  // The picks file first: a picks path that fails leaves no catalog or folder behind; a catalog write that fails
+  // puts the picks file back as it was.
+  const picks = r.variant === "longest" && r.picksFile;
+  let before = null; // a --force run restores the picks file it replaced
+  if (picks) { try { before = fs.readFileSync(r.picksFile); } catch { /* a new file */ } }
+  if (picks) require("./longest").writePicks(r, writeAtomic);
+  try {
+    fs.mkdirSync(path.dirname(r.output), { recursive: true });
+    // Only the `--in-place` catalog follows a symlink to its target; any other output keeps writeAtomic's guard
+    // against a planted symlink.
+    const target = sameFile(r.output, r.input) ? fs.realpathSync(r.output) : r.output;
+    writeAtomic(target, r.bytes, "output-write-failed", "the pseudo catalog", "check that the folder is writable, or pass --out <path>");
+  } catch (e) {
+    if (picks) { if (before) fs.writeFileSync(r.picksFile, before); else fs.rmSync(r.picksFile, { force: true }); }
+    throw e;
+  }
 }
 
 /** The one-line summary (D6). */
 function summary(r) {
+  if (r.variant === "longest") return require("./longest").summary(r);
   const skippedTotal = Object.values(r.skipped).reduce((a, b) => a + b, 0);
   const why = Object.entries(r.skipped).sort().map(([k, n]) => `${n} ${k}`).join(", ");
   return `catscan pseudo: ${r.transformed} string${r.transformed === 1 ? "" : "s"} transformed, ${skippedTotal} skipped${why ? ` (${why})` : ""}, ${r.placeholders} placeholder${r.placeholders === 1 ? "" : "s"} kept -> ${r.output}`;
@@ -633,7 +706,15 @@ function summary(r) {
 
 function json(r) {
   const { bytes, ...rest } = r;
+  if (r.variant === "longest") {
+    const { stats, picksFile, ...head } = rest;
+    return { command: "pseudo", ...head, picks_file: picksFile, ...stats };
+  }
   return { command: "pseudo", ...rest };
 }
 
-module.exports = { generate, write, summary, json, transform, tokenize, spans, defaultOutput, androidQualifier, looksPseudo, SAFE, TALL, FILLER };
+module.exports = {
+  generate, write, summary, json, transform, tokenize, spans, defaultOutput, androidQualifier, looksPseudo, SAFE, TALL, FILLER,
+  // TODO-122: the longest variant reuses the scanners, encoders and Xcode layout.
+  stringsSpans, androidSpans, units, xcodeJson, sh, encodingOf, encode, sameFile, jsonLayout, LOCALE_NAME, isLanguage, SETUP, PLACEHOLDER_WEIGHT,
+};

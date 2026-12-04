@@ -9,6 +9,8 @@
 | One launcher | Test that no file outside the launcher boots a device. |
 | Virtual clock | Lint test: every wall-clock read in app code has a `real-clock:` comment; real-clock specs are listed. Plus one clock-proof spec per app. |
 | Assert once in loops | Lint selector against `expect` inside loops with large literal bounds, plus the runtime assertion budget for what lint cannot see (a constant bound, `forEach`, a helper); see Assertion budget below. |
+| Bytes as base64 | The test API's byte parameters are typed `string` (base64), so a `number[]` caller fails the type check; plus `node <tools-dir>/suite-time.mjs --kind bytes-as-json-array <helper paths>` in CI, a same-file heuristic, not data flow. |
+| Per-file duration | `suite-time.mjs --budget` after the unit suite; see Duration budget below. A run time written in a comment drifts unseen. |
 | Cache hits | A warm rerun of the full suite must report all tasks cached (run in the PR, quote the number). |
 | CI shape | A test that parses the workflow files and asserts the triggers, `concurrency`, `timeout-minutes`, install steps per job and required-check names the lever set. |
 | Cache invalidation | A test that edits one real input of a cached task (a source file, a fixture, an env var listed in the key) in a temp copy or worktree, or restores it in a `finally` and checks `git diff --exit-code`, runs serially, and asserts a miss; each excluded path is shown unread by the skipped tests. A hit test alone does not prove the cache safe. The probe must change a file the task really reads (check with `tsc --listFiles` or the tool's equivalent: a package may resolve `index.d.cts`, not `index.d.ts`); under `skipLibCheck` an error inside a declaration file never fails `tsc`, so break a type that a source file uses. |
@@ -47,6 +49,15 @@ smoke spec. Each finding line ends with its fix; exit 0 clean, 1 findings, 2 usa
    GPU exists, GPU-less CI uses the documented opt-out with the owner's comment, and `<guard command>` fails on a
    bypass. An older unmarked copy of the same text becomes the block; a rule in other words is reported for a
    hand merge. `--print-gpu` shows the block without writing.
+
+## Duration budget
+
+A comment that says a file takes "about a minute" stays while the file grows to ten. The budget fails instead.
+1. Copy both scripts into one tools directory (`suite-time.mjs` imports from its sibling; refresh by copying both again): `cp <skill-dir>/scripts/suite-time.mjs <skill-dir>/scripts/gpu-guard.mjs <tools-dir>/`.
+2. Run the unit suite green, then `node <tools-dir>/suite-time.mjs --budget test-budget.json --write` (it refuses after a failed file: a crash time is no measurement); commit the file and delete the comment that stated a time.
+3. Run `node <tools-dir>/suite-time.mjs --budget test-budget.json` after the unit suite in the check command and CI. Jest adds `--jest-cache <cacheDirectory>`; Jest stamps the cache file, not each entry, and keeps the times of files a run skipped, so CI starts from an empty `cacheDirectory` and runs the full suite before the check. Any runner: the check and `--write` need a full, unsharded run (`--shard`, `--changed` or a file filter leaves files out); a file in several projects counts its slowest run and fails if any failed.
+
+It fails when a file runs over `max(budget x 2, budget + 10 s)` (`--factor`, `--floor-s`), when no cache exists, an entry is missing or older than 120 minutes (`--max-age-min`), a cached test file has no budget, a budget names a deleted file, the last run of a file failed, or no cached path is under the root; each line names its next step with the run's own `--root` and `--jest-cache`. `--write` only lowers budgets; raising one is the owner's call (`--write --raise`). A faster file prints the command to lower its budget and never fails: wall time moves with host load. Vitest 5 and Jest 30 cache shapes are read; any other shape fails the check rather than being guessed.
 
 ## Assertion budget
 

@@ -23,7 +23,7 @@ catscan results validate catscan-results.json
 | `{screen}-{locale}` | `home-pt-BR.png` | `pt-BR` | `home` |
 | `none` | any | from `--locale` | `null` |
 
-- `{locale}` must be a locale or alias that `catscan languages` lists (case-insensitive; written as the table spells it). A folder such as `ios/` does not match.
+- `{locale}` must be a locale or alias that `catscan languages` lists (case-insensitive; written as the table spells it), or a private-use `XA`-`XZ` region of a listed language, such as the pseudo and longest-translation locales `en-XA` and `en-XL` (written `en-XL`). A folder such as `ios/` does not match.
 - The hyphen patterns read the locale from the first or last `-` tokens of the file name, two tokens (`pt-BR`, `zh-Hant`) before one, so `settings-panel-de.png` is screen `settings-panel`. Folders above the file stay in the screen (`onboarding/zh-Hant-step-1.png` is screen `onboarding/step-1`); a locale in the middle of the name (`win-de-2.png`) maps nothing.
 - A matched locale is the input's recognition locale unless `--locale` or the `--expect` file gives one. When that explicit locale differs from the path, the input gets the warning `locale-path-mismatch`, and its coverage cell is the explicit locale.
 - An input that does not match has `screen: null`. With an expectation flag it gets `layout-mismatch` and is in no expected cell; when another pattern, or its `{device}/` form, maps every unmapped input, the warning names it (`- try: --layout '{screen}-{locale}'`).
@@ -242,7 +242,7 @@ The file:
 {
   "known_schema": 1,
   "key_algo": 1,
-  "catscan": "1.0.8",
+  "catscan": "1.0.10",
   "axes": [],
   "reader": { "engine": "vision-accurate-rev3", "vision_revision": 3, "macos": "15" },
   "scope": { "truncated": { "flags": ["--reasons ellipsis,overflow"], "allow": null } },

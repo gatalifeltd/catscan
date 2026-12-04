@@ -78,20 +78,46 @@ test("pseudo build: no hardcoded text, nothing cut", async ({ page }) => {
 With `--locale` left at the base language (an `en-XA` locale is read as `en` anyway) and the base catalog, never the pseudo one:
 
 ```sh
-catscan untranslated shots/ --pseudo --catalog locales/en.json
-catscan truncated shots/ --pseudo --catalog locales/en.json
+catscan untranslated shots/ --pseudo --catalog locales/en.json --then truncated --pseudo --catalog locales/en.json
 ```
+
+`--then` runs the second check on the same screenshots and reuses each one's Vision read ([Several checks in one
+run](../cli.md#several-checks-in-one-run)).
 
 Pass the same file you generated from: for an `.xcstrings`, the catalog itself (its source language is the base). On the example game, a correct pseudo screen passes both; the same screen with one label set in code fails with `hardcoded "Settings" ... (equals @menu.settings in locales/en.json; not from the pseudo catalog; look it up by key)`; the base-language screen fails with `pseudo-not-applied: 0% of 5 lines show pseudo text`.
 
 Options worth knowing: `--dynamic <file>` (regexes for user names and server text that are never `hardcoded`), `--allow <file>` (brand names), `--kinds hardcoded` and `--reasons pseudo-cut` to report one kind only, `--boxes` with `dynamic: true` elements. Agents get the same through the MCP tools `find_untranslated`, `find_truncation` and `check_text` with `pseudo: true` ([MCP recipe](./mcp.md)).
+
+## One run for many locales: the longest translation
+
+The accent catalog simulates growth before translation. Once translations exist, `--variant longest` builds a locale from them: per key, the widest real translation among your locales of one script (width measured with a font model or your app's font, not letters counted). Capture it once and check it as any translated build; in the measured set it caught 91% (Latin, 12 locales) and 90% (Cyrillic) of the cut and wrapped labels that the per-locale runs found ([BENCHMARKS.md](../BENCHMARKS.md#longest-translation-locale)).
+
+```sh
+catscan pseudo locales/en.json --variant longest --picks out/picks.json        # i18next: writes locales/en-XL.json
+catscan pseudo Localizable.xcstrings --variant longest --in-place --force         # iOS: adds en-XL to the file itself
+catscan pseudo app/src/main/res/values/strings.xml --variant longest              # Android: src/debug/res/values-en-rXL
+catscan pseudo locales/en.json --variant longest --script cyrillic                # ru, uk, bg: writes locales/ru-XL.json
+```
+
+Launch the app in `en-XL` exactly as in step 2 (`?lng=en-XL`, `-AppleLanguages "(en-XL)" -AppleLocale en_XL`, `set-app-locales <package> --locales en-XL`), capture, then check without `--pseudo`, with the longest catalog:
+
+```sh
+catscan truncated shots/en-XL --boxes shots/en-XL --locale en-XL --catalog locales/en-XL.json
+catscan fit shots --boxes shots --layout '{locale}/{screen}' --reasons wrapped --experimental --catalog 'locales/{locale}.json'   # needs the en screens beside en-XL
+```
+
+catscan warns `locale-fallback` (`en-XL` read as `en`) on these runs; that is expected. A finding names the key; `out/picks.json` names the locale and text it came from, so the fix goes to that translation or to the layout. `--font path/to/AppFont.ttf` measures with the font the app draws with; `--locales de,fr,pl` limits the candidates. Keep the picks file with the screenshots, not next to the locale catalogs.
+
+Verified on the sample app `examples/maestro/app-ios` (Xcode 27.2, iPhone 18 Pro simulator on iOS 27.2: `--in-place` adds `en-XL`, Xcode builds `en-XL.lproj` with no project change, and the launch arguments show the German and French picks) and on the Playwright example (its web server generates `en-XL.json` beside `en-XA.json`; `?lng=en-XL`, Chromium). Android is not verified: the launch line is the same as for `en-XA`, with `"en-rXL"` in `localeFilters`.
+
+When to run which ([CI recipe](./ci.md#which-locales-to-run)): on the web, where a locale is one more page load, capture every locale on every change; `en-XL` adds a quick first signal. On mobile, capture `en-XL` and the locales whose strings changed; before a release, every locale. It does not replace per-locale runs: a wrong-language line, a missing glyph, a word that only breaks badly in one language and anything the widest pick did not hold (another form of a plural, a label that only collides with its neighbour in one locale) still needs that locale's screen.
 
 ## Not covered
 
 - `.stringsdict` plurals: catscan does not read them, so they stay in the base language (`catscan pseudo` warns `stringsdict-skipped`). Move them into a String Catalog.
 - Strings outside the catalogs catscan reads (server text, images with text): they show as `hardcoded` unless `--dynamic` or `--allow` names them.
 - System UI (permission dialogs, the status bar, the keyboard): not transformed by the app's catalog; catscan skips the status-bar band and the iOS and Android permission dialogs.
-- Variants: only `--variant accent` is measured. `rtl` and `tall` catalogs can be generated; their checks are not measured yet.
+- Variants: `--variant accent` is measured, and `longest` on a synthetic set ([BENCHMARKS.md](../BENCHMARKS.md#longest-translation-locale)). `rtl` and `tall` catalogs can be generated; their checks are not measured yet.
 
 ## Troubleshooting
 
@@ -103,4 +129,7 @@ Options worth knowing: `--dynamic <file>` (regexes for user names and server tex
 | `format-not-supported` (exit 2) | The base catalog is a TypeScript or JavaScript file | export the strings to `locales/en.json` and pass that file |
 | `already-pseudo` (exit 2) | The input is a pseudo catalog | pass the base catalog |
 | `pseudo-conflicts-with-base` (exit 2) | `--base` with `--pseudo` | drop `--base`; the one `--catalog` is the base |
+| `en-XL` screens show the base language and every check passes | The app does not know `en-XL` and fell back | web: add `en-XL` to i18next `supportedLngs` (and the bundle's locale list); Android: add `"en-rXL"` to `localeFilters`; iOS: the launch arguments. Check that `catscan read shots/en-XL` shows translated text |
+| `locales-excluded` warning | A locale's text is another script, or a file beside the base is no translation of it (an untranslated copy such as `bak.json`, or mostly other keys such as `new.json`) | another script: build its own catalog with `--script cyrillic` (or `--script <name> --locale <lang>-XL`); a file that is a real translation after all: run the hint's `--locales` command |
+| `no-candidate-locales` (exit 2) | No translated catalog of the script next to the base | pass the base from its usual layout (`locales/en.json`, `en.lproj/`, `res/values/`); when the only files were left out as no translation, the hint's `--locales` command reads them |
 | Many `hardcoded` lines with user or server text | Dynamic content | list it in `--dynamic`, or mark the elements `dynamic: true` in `--boxes` |

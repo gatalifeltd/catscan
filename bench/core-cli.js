@@ -45,7 +45,7 @@ function size(p) {
     const reqs = [];
     for (let k = 0; k < 6; k++) for (const p of phones) reqs.push(JSON.stringify({ id: "x", command: "check", path: p, present: ["Continue"] }));
     const t0 = now();
-    const r = spawnSync(binaryPath(), ["serve", "--jobs", String(jobs)], { input: reqs.join("\n") + "\n", encoding: "utf8" });
+    const r = spawnSync(binaryPath(), ["serve", "--jobs", String(jobs), "--read-cache", "0"], { input: reqs.join("\n") + "\n", encoding: "utf8" });
     const wall = now() - t0;
     const ms = r.stdout.trim().split("\n").slice(1).map((l) => JSON.parse(l).ms);
     return { ms: ms.slice(1), wallPerImage: wall / ms.length };
@@ -55,7 +55,7 @@ function size(p) {
   const runs = seq.ms;
 
   // 2. serve round trip.
-  const s = new Server();
+  const s = new Server({ readCache: 0 }); // TODO-121: repeated passes over one image must each read it
   await s.ready;
   const img = phones[0];
   const b64 = fs.readFileSync(img).toString("base64");

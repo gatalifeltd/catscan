@@ -37,6 +37,7 @@ One row per test layer found. Write `unknown` rather than guess.
 
 Each signal that fired, with `file:line`. Look for:
 - fixed waits: `grep -rnE 'waitForTimeout|sleep\(|sleep [0-9]|setTimeout|optional: true'` in test and flow dirs and in custom runner libraries (device runners keep waits in `lib/`);
+- suite-time patterns: run `node <skill-dir>/scripts/suite-time.mjs --root <project>` (Jest adds `--jest-cache <cacheDirectory>`; exit 1 means findings, record them and continue; exit 2 is a usage error); it lists bytes sent into a page or over IPC as JSON number arrays, a unit file that sets the suite's wall time, a run time written in a test comment, and one test that walks every configuration serially;
 - CPU rendering at any launch site: run `node <skill-dir>/scripts/gpu-guard.mjs --root <project>` (`guards.md`, GPU guard); it covers Playwright configs, direct `chromium.launch()`, `launchPersistentContext`, `launchServer`, `_electron.launch()` and puppeteer in specs, scripts and tools, AVD boots without `-gpu host` and CPU flags; add by hand what it cannot see (a generic `browserType.launch()`, a wrapper from another module, a Chrome binary spawned directly);
 - a fixed e2e port with `reuseExistingServer` set to anything but `false` (including `!process.env.CI`): parallel worktrees test each other's build; `--strictPort` on a fixed port does not fix it;
 - task cache that never hits: `cache: false`, missing `inputs`, root-relative inputs, root `package.json` in global dependencies when release tooling bumps its version;

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- catscan Playwright example: a canvas mini-game in en and de from a JSON catalog. ?faults=1 draws one raw key; ?lng=en-XA loads the pseudo locale. -->
+<!-- catscan Playwright example: a canvas mini-game in en and de from a JSON catalog. ?faults=1 draws one raw key; ?lng=en-XA loads the pseudo locale, ?lng=en-XL the longest-translation one. -->
 <html><head><meta charset="utf-8"><title>Star Hopper</title>
 <style>
 body{margin:0;font:24px Helvetica, Arial, sans-serif;background:#0b1d3a;color:#fff}
@@ -12,9 +12,10 @@ button{font:inherit;padding:8px 24px;border-radius:8px;border:0;background:#ffd2
 <nav><button id="play"></button><button id="settings"></button></nav>
 <script>
 (async () => {
-  // ?lng=en-XA loads the pseudo catalog that `catscan pseudo locales/en.json` writes (never committed).
+  // ?lng=en-XA loads the pseudo catalog that `catscan pseudo locales/en.json` writes, ?lng=en-XL the one
+  // `catscan pseudo locales/en.json --variant longest` writes (neither is committed).
   const lng = new URLSearchParams(location.search).get("lng");
-  const lang = lng === "en-XA" ? lng : navigator.language.toLowerCase().startsWith("de") ? "de" : "en";
+  const lang = lng === "en-XA" || lng === "en-XL" ? lng : navigator.language.toLowerCase().startsWith("de") ? "de" : "en";
   const t = await (await fetch(`locales/${lang}.json`)).json();
   const faults = new URLSearchParams(location.search).has("faults");
   const x = document.getElementById("game").getContext("2d");

@@ -2,7 +2,7 @@
 
 An MCP server that gives coding agents (Claude Code, Codex, Cursor) catscan's screenshot and video text checks as tools. The agent confirms what a screen shows from a verdict of about 60 tokens instead of loading the image. It runs over stdio on an Apple silicon Mac with Apple Vision; screenshots never leave the machine.
 
-Tools: `check_text`, `read_screen`, `find_truncation`, `find_untranslated`, `find_overlap`, `find_format_errors`, `find_fit_issues`, `check_video` and `compare_to_baseline`. Each returns JSON text, never an image.
+Tools: `check_text`, `read_screen`, `find_truncation`, `find_untranslated`, `find_overlap`, `find_format_errors`, `find_fit_issues`, `check_video` and `compare_to_baseline`. Each returns JSON text, never an image. Several tools on the same screenshot read it with Vision once (`CATSCAN_READ_CACHE=0` turns that off).
 
 ## Requirements
 
@@ -22,13 +22,13 @@ By hand, pin the server to the version of your other catscan packages.
 Claude Code:
 
 ```bash
-claude mcp add catscan -- npx -y @catscan/mcp@1.0.8
+claude mcp add catscan -- npx -y @catscan/mcp@1.0.10
 ```
 
 Cursor, `.cursor/mcp.json` in the project:
 
 ```json
-{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.8"] } } }
+{ "mcpServers": { "catscan": { "command": "npx", "args": ["-y", "@catscan/mcp@1.0.10"] } } }
 ```
 
 Codex, `~/.codex/config.toml`:
@@ -36,7 +36,7 @@ Codex, `~/.codex/config.toml`:
 ```toml
 [mcp_servers.catscan]
 command = "npx"
-args = ["-y", "@catscan/mcp@1.0.8"]
+args = ["-y", "@catscan/mcp@1.0.10"]
 ```
 
 Then ask: `Does screenshots/login.png show "Sign in"? Ask catscan, do not open the image.`

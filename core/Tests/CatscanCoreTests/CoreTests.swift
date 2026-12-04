@@ -231,7 +231,7 @@ final class CheckTests: XCTestCase {
         XCTAssertTrue(CGImageDestinationFinalize(dest))
         var job = Job(command: "read")
         job.image = data as Data
-        guard case .success(let img) = Engine().decode(job) else { return XCTFail("decode failed") }
+        guard case .success(let (img, _)) = Engine().decode(job) else { return XCTFail("decode failed") }
         XCTAssertEqual([img.width, img.height], [100, 200])
     }
 

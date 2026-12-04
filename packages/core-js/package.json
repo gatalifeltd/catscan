@@ -1,6 +1,6 @@
 {
   "name": "@catscan/core-js",
-  "version": "1.0.8",
+  "version": "1.0.10",
   "description": "Shared Node layer of catscan: launches the catscan binary, talks to its serve process, renders results and maps them to exit codes. The base of @catscan/cli, @catscan/mcp and @catscan/playwright.",
   "license": "Apache-2.0",
   "repository": { "type": "git", "url": "git+https://github.com/gatalifeltd/catscan.git", "directory": "packages/core-js" },
@@ -16,6 +16,6 @@
     "yaml": "2.9.1"
   },
   "optionalDependencies": {
-    "@catscan/cli-darwin-arm64": "1.0.8"
+    "@catscan/cli-darwin-arm64": "1.0.10"
   }
 }

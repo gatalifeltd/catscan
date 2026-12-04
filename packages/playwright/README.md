@@ -37,6 +37,8 @@ test("home", async ({ page }) => {
 
 It fails on a raw key or an unfilled placeholder drawn anywhere on the screen, canvas included. Replace `"Play"` with a word your page always shows once it has loaded: the check waits for it, so it never reads a loading frame.
 
+Several matchers on an unchanged page read its screenshot with Vision once: `toHaveNoUntranslated` then `toHaveNoTruncation` cost one read, not two. `CATSCAN_READ_CACHE=0` turns that off.
+
 ## Learn more
 
 - [Playwright recipe](https://github.com/gatalifeltd/catscan/blob/main/docs/recipes/playwright.md): project defaults, catalogs, every matcher option

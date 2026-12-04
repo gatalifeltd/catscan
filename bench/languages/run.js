@@ -173,7 +173,8 @@ async function main(argv, host = HOST) {
   const before = host.load();
   const fonts = {};
   const rowsBy = {};
-  const server = new C.Server({ bin: binary });
+  // TODO-121: the timed pass re-reads images the scored pass already read; a shared read would time nothing.
+  const server = new C.Server({ bin: binary, readCache: 0 });
   await server.ready;
   let id = 0;
   const ask = (req) => server.request({ id: String(id++), ...req });

@@ -390,3 +390,15 @@ test("xcstrings --in-place: [%lld] reruns, a real bracketed translation is refus
   const de = cli(["L.xcstrings", "--in-place", "--locale", "de"], d);
   assert.match(de.err, /locale-exists: .* real de strings/);
 });
+
+// Value: protects=the accent variant's default output for a flat catalog in a folder named like a language code (src/en.json); fails_when=jsonLayout reads src/ as a namespace beside a folder holding the same file; why_new=TODO-124 F2, a regression from public 1.0.8; seam=none; no_claim=two ICU-language folders (src/ and bin/), left open by D5
+test("a flat catalog in src/ beside lib/ holding the same file stays flat; locales/en/ui.json beside locales/de/ui.json stays namespaced (TODO-124 F2)", () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "catscan-pseudo-"));
+  for (const f of ["src/en.json", "lib/en.json", "locales/en/ui.json", "locales/de/ui.json"]) {
+    fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true });
+    fs.writeFileSync(path.join(d, f), "{\"a\": \"Hello\"}\n");
+  }
+  assert.equal(pseudo.defaultOutput(path.join(d, "src/en.json"), "json", "en-XA"), path.join(d, "src/en-XA.json"));
+  assert.equal(pseudo.defaultOutput(path.join(d, "lib/en.json"), "json", "en-XA"), path.join(d, "lib/en-XA.json"));
+  assert.equal(pseudo.defaultOutput(path.join(d, "locales/en/ui.json"), "json", "en-XA"), path.join(d, "locales/en-XA/ui.json"));
+});

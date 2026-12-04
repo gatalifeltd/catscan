@@ -8,6 +8,8 @@
 4. **Virtual clock.** If the app has timers, animations or game beats, add a test-only manual clock (`?clock=manual`, `advance(ms)`, `until(pred)`) and drive it from tests. Specs that must use real time are listed explicitly and every wall-clock read in app code carries a `real-clock:` comment checked by a lint test. Prove equivalence: one seeded scenario run on the manual and the real clock must give the same result.
 5. **Boot once per setup.** One page boot per identical setup, read state as soon as it is ready instead of after a fixed settle.
 6. **Isolated servers.** A free port per run (`--strictPort`), never `reuseExistingServer` with a fixed port: parallel worktrees otherwise test each other's build.
+7. **Bytes into the page.** `page.evaluate`, `exposeFunction`, Electron IPC and `postMessage` serialise a number array element by element, so `[...buffer]`, `Array.from(bytes)`, `[...readFileSync(f)]` or a `bytes: number[]` test-API parameter costs 40-50x base64 (`evidence.md`). Send `buf.toString('base64')` and decode in the page (`Uint8Array.from(atob(s), (c) => c.charCodeAt(0))`), or serve the bytes on a route the test server already has; a `file://` URL hits origin rules and is absent on a remote browser. Check the round trip once (same digest on both sides). Find with `node <skill-dir>/scripts/suite-time.mjs --root <project> --kind bytes-as-json-array`; measure the wall of the affected specs; guard in `guards.md` (Bytes as base64).
+8. **Configurations.** One test that walks every configuration (locales, window sizes, scales) runs on one worker however many there are. With more than one worker, generate one test per configuration where they really run side by side: separate files, `fullyParallel: true` or `test.describe.configure({ mode: 'parallel' })` (Playwright runs one file's tests in order by default). Each split test repeats the shared navigation, so with one worker keep the loop. Measure the suite wall before and after. Find with `suite-time.mjs --kind serial-configurations`.
 
 ## GPU helper, launch sites and the renderer check
 
@@ -74,7 +76,7 @@ For Electron run the same function through `(await electronApp.firstWindow()).ev
 - A faster renderer exposes tests tuned to SwiftShader's pace (race with simulated loads). Fix the test, do not slow the renderer.
 - Two Playwright commands of one app at once share `test-results/` and fail with ENOENT on traces. Give each its own `outputDir`.
 - A test hook that resumes `requestAnimationFrame` beside a manual clock reintroduces real time and flakes.
-- A loop over locales inside one test times out under load; split per locale.
+- A loop over locales inside one test times out under load: split it as lever 8 says, measured, never by raising the timeout.
 - Chromium may stamp the next frame mid-block: a long-frame assertion should sum neighbouring frames.
 
 ## Bar

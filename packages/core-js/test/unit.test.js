@@ -447,7 +447,10 @@ test("help: catscan <command> --help prints that command's usage, options and ex
   // Options that only work beside another one, as their own help says.
   const WITH = { "--report-images": ["--report", "r.html"], "--report-max-edge": ["--report", "r.html"], "--frames": ["--json"],
     "untranslated --dynamic": ["--pseudo", "--catalog", "c.json"], "untranslated --boxes": ["--pseudo", "--catalog", "c.json"],
-    "untranslated --experimental": ["--catalog", "c.json", "--uncatalogued"] };
+    "untranslated --experimental": ["--catalog", "c.json", "--uncatalogued"],
+    // TODO-122 D9: the longest variant's own options.
+    "pseudo --font": ["--variant", "longest"], "pseudo --locales": ["--variant", "longest"],
+    "pseudo --script": ["--variant", "longest"], "pseudo --picks": ["--variant", "longest"] };
   // A valid value, so a value error cannot hide the command's own rejection.
   const VALUE = { "--fallback": "none", "--format": "json", "--text-record": "digest", "--min-severity": "major",
     "--min-certainty": "high", "--level": "AA", "--orientation": "portrait", "--report-images": "embed",
@@ -468,6 +471,7 @@ test("help: catscan <command> --help prints that command's usage, options and ex
   const SHOWN_ANYWAY = {
     "fit --list-devices": "takes no paths",
     "--help": "every command", "--version": "every command",
+    "--then": "splits the command line into checks before parsing (TODO-121)",
   };
   // Taken but not shown: experimental on purpose.
   const NOT_SHOWN = { "untranslated --uncatalogued": "experimental, out of the help on purpose",

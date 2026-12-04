@@ -23,6 +23,9 @@ Key = sha256 of: step, workspace tree hash plus its dependency workspaces and sh
 ## Workers
 One budget for the machine: task concurrency N, test workers = max(1, floor(cores / N)), and never more than the runner's own default. On a loaded shared host, measure before lowering workers: fewer workers can cut CPU and still double wall time. Never `cores - 1` as a ceiling: on 2 vCPU it made the critical path 1.87x slower. Unbounded workers under a task runner reached 64 workers / ~25 GB on 10 cores. Validate env overrides.
 
+## Critical-path file
+Vitest and Jest run files in parallel and one file's tests in order (unless `test.concurrent`). A file longer than summed file time / workers sets the suite's wall time whatever the worker count. `node <skill-dir>/scripts/suite-time.mjs --root <project> --kind critical-path-file` finds it from the runners' last durations, no run needed: Vitest `node_modules/.vite/vitest/*/results.json` (newest run only), Jest `perf-cache-*` in its `cacheDirectory` (`--jest-cache DIR`, an estimate: Jest stamps no run). `--workers N` sets the pool (default `availableParallelism() - 1`, Vitest's). Fix: split the file along its heaviest `describe` blocks or generated case sets so the parts land on different workers; the bar is the suite's measured wall, not the file's. Measured: one file 587-859 s against an ideal wall of 163-245 s. Lock: the duration budget (`guards.md`).
+
 ## Changed-only runs (inner loop only)
 - No task runner (plain npm, pnpm or yarn workspaces): map `git diff --name-only origin/main...` plus untracked files to workspace dirs, add every workspace that depends on them (from each `package.json`), and fall back to all workspaces for any path outside a workspace.
 - `turbo --affected` / `nx affected` against `origin/main`, not local `main` (stale in a worktree).

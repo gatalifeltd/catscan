@@ -1,0 +1,617 @@
+{
+  "seed": 122,
+  "generated": "node bench/longest.mjs > results/longest.json",
+  "scripts": {
+    "latin": {
+      "locales": [
+        "de",
+        "fr",
+        "es",
+        "it",
+        "pt-BR",
+        "pl",
+        "tr",
+        "nl",
+        "sv",
+        "fi",
+        "cs",
+        "ro"
+      ],
+      "runs_replaced": 12,
+      "instances": 308,
+      "variants": {
+        "model": {
+          "catscan": {
+            "single": 115,
+            "caught": 105,
+            "share": 0.913,
+            "only_longest": 6
+          },
+          "catscan_keys": {
+            "single": 68,
+            "caught": 68,
+            "share": 1,
+            "only_longest": 6
+          },
+          "dom": {
+            "single": 114,
+            "caught": 114,
+            "share": 1,
+            "only_longest": 6
+          },
+          "by_kind": {
+            "button": {
+              "catscan": {
+                "single": 39,
+                "caught": 39,
+                "share": 1,
+                "only_longest": 0
+              },
+              "dom": {
+                "single": 38,
+                "caught": 38,
+                "share": 1,
+                "only_longest": 0
+              }
+            },
+            "label": {
+              "catscan": {
+                "single": 27,
+                "caught": 18,
+                "share": 0.667,
+                "only_longest": 0
+              },
+              "dom": {
+                "single": 36,
+                "caught": 36,
+                "share": 1,
+                "only_longest": 0
+              }
+            },
+            "wrap": {
+              "catscan": {
+                "single": 30,
+                "caught": 29,
+                "share": 0.967,
+                "only_longest": 1
+              },
+              "dom": {
+                "single": 20,
+                "caught": 20,
+                "share": 1,
+                "only_longest": 1
+              }
+            },
+            "row": {
+              "catscan": {
+                "single": 19,
+                "caught": 19,
+                "share": 1,
+                "only_longest": 5
+              },
+              "dom": {
+                "single": 20,
+                "caught": 20,
+                "share": 1,
+                "only_longest": 5
+              }
+            }
+          },
+          "catscan_recall_on_dom": {
+            "single": 0.904,
+            "longest": 0.842
+          },
+          "picked": {
+            "tr": 7,
+            "de": 26,
+            "pt-BR": 1,
+            "fr": 7,
+            "pl": 5,
+            "en": 2,
+            "es": 4,
+            "it": 7,
+            "cs": 7,
+            "ro": 5,
+            "nl": 3,
+            "sv": 1,
+            "fi": 2
+          },
+          "skipped": {}
+        },
+        "font": {
+          "catscan": {
+            "single": 115,
+            "caught": 108,
+            "share": 0.939,
+            "only_longest": 6
+          },
+          "catscan_keys": {
+            "single": 68,
+            "caught": 68,
+            "share": 1,
+            "only_longest": 6
+          },
+          "dom": {
+            "single": 114,
+            "caught": 114,
+            "share": 1,
+            "only_longest": 6
+          },
+          "by_kind": {
+            "button": {
+              "catscan": {
+                "single": 39,
+                "caught": 39,
+                "share": 1,
+                "only_longest": 0
+              },
+              "dom": {
+                "single": 38,
+                "caught": 38,
+                "share": 1,
+                "only_longest": 0
+              }
+            },
+            "label": {
+              "catscan": {
+                "single": 27,
+                "caught": 20,
+                "share": 0.741,
+                "only_longest": 0
+              },
+              "dom": {
+                "single": 36,
+                "caught": 36,
+                "share": 1,
+                "only_longest": 0
+              }
+            },
+            "wrap": {
+              "catscan": {
+                "single": 30,
+                "caught": 30,
+                "share": 1,
+                "only_longest": 1
+              },
+              "dom": {
+                "single": 20,
+                "caught": 20,
+                "share": 1,
+                "only_longest": 1
+              }
+            },
+            "row": {
+              "catscan": {
+                "single": 19,
+                "caught": 19,
+                "share": 1,
+                "only_longest": 5
+              },
+              "dom": {
+                "single": 20,
+                "caught": 20,
+                "share": 1,
+                "only_longest": 5
+              }
+            }
+          },
+          "catscan_recall_on_dom": {
+            "single": 0.904,
+            "longest": 0.858
+          },
+          "picked": {
+            "tr": 6,
+            "de": 27,
+            "pt-BR": 1,
+            "fr": 9,
+            "pl": 5,
+            "en": 2,
+            "es": 3,
+            "it": 7,
+            "cs": 7,
+            "ro": 5,
+            "nl": 3,
+            "sv": 1,
+            "fi": 1
+          },
+          "skipped": {}
+        },
+        "letters": {
+          "catscan": {
+            "single": 115,
+            "caught": 103,
+            "share": 0.896,
+            "only_longest": 7
+          },
+          "catscan_keys": {
+            "single": 68,
+            "caught": 67,
+            "share": 0.985,
+            "only_longest": 7
+          },
+          "dom": {
+            "single": 114,
+            "caught": 112,
+            "share": 0.982,
+            "only_longest": 6
+          },
+          "by_kind": {
+            "button": {
+              "catscan": {
+                "single": 39,
+                "caught": 39,
+                "share": 1,
+                "only_longest": 0
+              },
+              "dom": {
+                "single": 38,
+                "caught": 38,
+                "share": 1,
+                "only_longest": 0
+              }
+            },
+            "label": {
+              "catscan": {
+                "single": 27,
+                "caught": 16,
+                "share": 0.593,
+                "only_longest": 1
+              },
+              "dom": {
+                "single": 36,
+                "caught": 34,
+                "share": 0.944,
+                "only_longest": 0
+              }
+            },
+            "wrap": {
+              "catscan": {
+                "single": 30,
+                "caught": 29,
+                "share": 0.967,
+                "only_longest": 1
+              },
+              "dom": {
+                "single": 20,
+                "caught": 20,
+                "share": 1,
+                "only_longest": 1
+              }
+            },
+            "row": {
+              "catscan": {
+                "single": 19,
+                "caught": 19,
+                "share": 1,
+                "only_longest": 5
+              },
+              "dom": {
+                "single": 20,
+                "caught": 20,
+                "share": 1,
+                "only_longest": 5
+              }
+            }
+          },
+          "catscan_recall_on_dom": {
+            "single": 0.904,
+            "longest": 0.847
+          }
+        }
+      }
+    },
+    "cyrillic": {
+      "locales": [
+        "ru",
+        "uk"
+      ],
+      "runs_replaced": 2,
+      "instances": 308,
+      "variants": {
+        "model": {
+          "catscan": {
+            "single": 104,
+            "caught": 94,
+            "share": 0.904,
+            "only_longest": 0
+          },
+          "catscan_keys": {
+            "single": 66,
+            "caught": 64,
+            "share": 0.97,
+            "only_longest": 0
+          },
+          "dom": {
+            "single": 100,
+            "caught": 95,
+            "share": 0.95,
+            "only_longest": 0
+          },
+          "by_kind": {
+            "button": {
+              "catscan": {
+                "single": 34,
+                "caught": 33,
+                "share": 0.971,
+                "only_longest": 0
+              },
+              "dom": {
+                "single": 32,
+                "caught": 31,
+                "share": 0.969,
+                "only_longest": 0
+              }
+            },
+            "label": {
+              "catscan": {
+                "single": 27,
+                "caught": 22,
+                "share": 0.815,
+                "only_longest": 0
+              },
+              "dom": {
+                "single": 34,
+                "caught": 31,
+                "share": 0.912,
+                "only_longest": 0
+              }
+            },
+            "wrap": {
+              "catscan": {
+                "single": 22,
+                "caught": 19,
+                "share": 0.864,
+                "only_longest": 0
+              },
+              "dom": {
+                "single": 12,
+                "caught": 11,
+                "share": 0.917,
+                "only_longest": 0
+              }
+            },
+            "row": {
+              "catscan": {
+                "single": 21,
+                "caught": 20,
+                "share": 0.952,
+                "only_longest": 0
+              },
+              "dom": {
+                "single": 22,
+                "caught": 22,
+                "share": 1,
+                "only_longest": 0
+              }
+            }
+          },
+          "catscan_recall_on_dom": {
+            "single": 0.91,
+            "longest": 0.874
+          },
+          "picked": {
+            "ru": 55,
+            "uk": 22
+          },
+          "skipped": {}
+        },
+        "font": {
+          "catscan": {
+            "single": 104,
+            "caught": 95,
+            "share": 0.913,
+            "only_longest": 1
+          },
+          "catscan_keys": {
+            "single": 66,
+            "caught": 64,
+            "share": 0.97,
+            "only_longest": 1
+          },
+          "dom": {
+            "single": 100,
+            "caught": 97,
+            "share": 0.97,
+            "only_longest": 0
+          },
+          "by_kind": {
+            "button": {
+              "catscan": {
+                "single": 34,
+                "caught": 33,
+                "share": 0.971,
+                "only_longest": 0
+              },
+              "dom": {
+                "single": 32,
+                "caught": 31,
+                "share": 0.969,
+                "only_longest": 0
+              }
+            },
+            "label": {
+              "catscan": {
+                "single": 27,
+                "caught": 23,
+                "share": 0.852,
+                "only_longest": 0
+              },
+              "dom": {
+                "single": 34,
+                "caught": 33,
+                "share": 0.971,
+                "only_longest": 0
+              }
+            },
+            "wrap": {
+              "catscan": {
+                "single": 22,
+                "caught": 19,
+                "share": 0.864,
+                "only_longest": 0
+              },
+              "dom": {
+                "single": 12,
+                "caught": 11,
+                "share": 0.917,
+                "only_longest": 0
+              }
+            },
+            "row": {
+              "catscan": {
+                "single": 21,
+                "caught": 20,
+                "share": 0.952,
+                "only_longest": 1
+              },
+              "dom": {
+                "single": 22,
+                "caught": 22,
+                "share": 1,
+                "only_longest": 0
+              }
+            }
+          },
+          "catscan_recall_on_dom": {
+            "single": 0.91,
+            "longest": 0.866
+          },
+          "picked": {
+            "uk": 24,
+            "ru": 53
+          },
+          "skipped": {}
+        },
+        "letters": {
+          "catscan": {
+            "single": 104,
+            "caught": 94,
+            "share": 0.904,
+            "only_longest": 0
+          },
+          "catscan_keys": {
+            "single": 66,
+            "caught": 64,
+            "share": 0.97,
+            "only_longest": 0
+          },
+          "dom": {
+            "single": 100,
+            "caught": 95,
+            "share": 0.95,
+            "only_longest": 0
+          },
+          "by_kind": {
+            "button": {
+              "catscan": {
+                "single": 34,
+                "caught": 33,
+                "share": 0.971,
+                "only_longest": 0
+              },
+              "dom": {
+                "single": 32,
+                "caught": 31,
+                "share": 0.969,
+                "only_longest": 0
+              }
+            },
+            "label": {
+              "catscan": {
+                "single": 27,
+                "caught": 22,
+                "share": 0.815,
+                "only_longest": 0
+              },
+              "dom": {
+                "single": 34,
+                "caught": 31,
+                "share": 0.912,
+                "only_longest": 0
+              }
+            },
+            "wrap": {
+              "catscan": {
+                "single": 22,
+                "caught": 19,
+                "share": 0.864,
+                "only_longest": 0
+              },
+              "dom": {
+                "single": 12,
+                "caught": 11,
+                "share": 0.917,
+                "only_longest": 0
+              }
+            },
+            "row": {
+              "catscan": {
+                "single": 21,
+                "caught": 20,
+                "share": 0.952,
+                "only_longest": 0
+              },
+              "dom": {
+                "single": 22,
+                "caught": 22,
+                "share": 1,
+                "only_longest": 0
+              }
+            }
+          },
+          "catscan_recall_on_dom": {
+            "single": 0.91,
+            "longest": 0.874
+          }
+        }
+      }
+    }
+  },
+  "unmapped_findings": 0,
+  "dataset": {
+    "dir": "datasets/longest",
+    "images": 784,
+    "screens_per_page": 28,
+    "instances": 308,
+    "catalogs": {
+      "en": "aa574d80846674f324506bebd866561a54a5c8b02acc22f9093b53a417a11f7c",
+      "de": "8acc3162acf793772166a6094cd8585566251c5441fd7f08379dceff7c4f43f2",
+      "fr": "4b75fc9d44a2b4950b0b4cfaeb393f8e4a1289a1dca6ded310c7bcb4bce8771e",
+      "es": "88126bb1be830973b978e94428914583d3296a70715602d1284c74d42f282398",
+      "it": "79b9b49dffeddab3d3fa22089bf45e3b6927771315d90f64f7d98d3ded5367fe",
+      "pt-BR": "1b9fc70e525bf8707a0d3a03f22aaa7e5def8f06c0da62118b229e13699d863a",
+      "pl": "ff7fe7254e2b198a9c456a0694c6ca8ef873bea920eb3147f309185ffb3fd27b",
+      "tr": "2df021c8ae18cdf6aca5f9bb2c0b84fa8dad193abd260b9145282cbd9f054ec7",
+      "nl": "0b07d98061cf21070c2c82cdf27be0f0b072910ed704d60c3ba33750885070a2",
+      "sv": "245751d794e01a1a514d6e9a975f2f87b1b5b9a75694bf81acbf630b528512f8",
+      "fi": "dcf1810fd5f2f36783ed096b8ed10f7de5595d51bd20f753064ec84f0018f87e",
+      "cs": "71c45ef1c28850e638d2d26c33aed9fc27570f36497751d20ab66817514d8dcb",
+      "ro": "9b8ff5f0f12d79f79324473eec5ddf5903aea6315f5d080723bd309ddf9d6de0",
+      "ru": "02d9c4241e9ae7d551ebbbf773f45ee9192c478b62ad2da73e526a0ea0af4d66",
+      "uk": "8f616ee1932867a478f01c82c4bd251d1904c744bb8e7cb22dd615664a108cdc"
+    }
+  },
+  "tools": {
+    "playwright": "1.65.1",
+    "chromium": "159.0.8154.6",
+    "chromium_args": [
+      "--use-angle=metal"
+    ],
+    "node": "v26.13.0",
+    "icu": "79.1",
+    "cldr": "49.0",
+    "macos": "27.2.1 (26B131)",
+    "arch": "arm64",
+    "xcode": "Xcode 27.2 Build version 27B52",
+    "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+    "catscan": "1.0.9",
+    "font": {
+      "file": "/System/Library/Fonts/SFNS.ttf",
+      "sha256": "44890958f3e0b997028121ed7c7a789f3f5cce227c7a93ce8f86ec0db26da571"
+    }
+  },
+  "gate": {
+    "rule": "latin model share >= 0.90 and model share >= letters share (TODO-122)",
+    "pass": true
+  }
+}

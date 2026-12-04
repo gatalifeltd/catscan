@@ -38,7 +38,7 @@ into one `--rules` list: the union of both.
 | `device` | phone screenshots: iOS matches a profile by pixel size; any screen no profile matches (Android, a cropped or scaled shot) needs `--device-profile <id>` (`fit --list-devices`), and landscape shots `--orientation landscape-left` or `landscape-right` |
 | `storefront` | the store region of the build (fastlane, StoreKit config, a test flag) |
 | `prices` | a `.storekit` file or a price list the app reads |
-| `pseudo-build` | a pseudo-locale build the suite captures; with none, offer one as an opt-in batch: `catscan pseudo <base catalog>` (`--variant`, `--expand`; `--in-place` for `.xcstrings`) runs in the build or CI job only and its output is never committed, the suite captures the locale `pseudo` prints (`en-XA`; `ar-XB` for `--variant rtl`), then `untranslated --pseudo` and `truncated --pseudo` with the base catalog; `--dynamic <file>` (regexes for user names, server text) goes only with `untranslated --pseudo` (or the experimental `--uncatalogued`); a TypeScript or JavaScript catalog is a setup gap (`pseudo` reads `.strings`, `.xcstrings`, `strings.xml`, i18next JSON) |
+| `pseudo-build` | a pseudo-locale build the suite captures; with none, offer one as an opt-in batch: `catscan pseudo <base catalog>` (`--variant`, `--expand`; `--in-place` for `.xcstrings`) runs in the build or CI job only and its output is never committed, the suite captures the locale `pseudo` prints (`en-XA`; `ar-XB` for `--variant rtl`), then `untranslated --pseudo` and `truncated --pseudo` with the base catalog; `--dynamic <file>` (regexes for user names, server text) goes only with `untranslated --pseudo` (or the experimental `--uncatalogued`); a TypeScript or JavaScript catalog is a setup gap (`pseudo` reads `.strings`, `.xcstrings`, `strings.xml`, i18next JSON); with translations in 3 or more locales of one script and slow capture (mobile), offer `pseudo <base catalog> --variant longest --picks <out>/picks.json` too: it writes `en-XL` (the widest real translation per key), captured like any locale and checked with `truncated --locale en-XL --catalog <en-XL catalog>` (no `--pseudo`); the picks file names each key's source locale |
 
 A check with a measured real precision of 0 (`real.precision` 0, `real.flags` above 0) never gates a default step on
 its own. When every check of a default group that a point feeds is at 0 (`overlap` stacked on a point with no
@@ -61,6 +61,12 @@ Surfaces: the CLI reaches every group. The Playwright matchers reach `check`, `t
 `untranslated` only; a Playwright or canvas point that needs `fit`, `contrast` or `formats` gets a CLI step on the
 folder the matchers save when the installed `@catscan/playwright` has `saveDir`, else on the screenshots its spec
 saves (`surfaces.md`). Cypress, Selenium, WebdriverIO, Appium and UiDevice points have no matchers: every group is a CLI step.
+
+One step per point: when a point's default step runs two or more groups on the same screenshots and the found
+catscan's option table has `--then`, write them as one command (`catscan untranslated <shots> ... --then truncated
+--boxes <dir> --then formats`): each screenshot is read once, each group keeps its own `--results` file, a group
+after `--then` takes the earlier group's paths, `--locale`, `--layout` and other input flags, `--format` is given
+once, and the step exits with the most severe group's code. Experimental groups keep their own step.
 
 Axes: propose a device axis (`{device}/` in `--layout`, `--expect-devices`) or a text-size axis (`{text_size}/`, `--expect-text-sizes`,
 the catscan large-text recipe) only when the project already captures it or the capture change is one line; `--expect-screens <file>` (one screen id per line) when it names its screens.

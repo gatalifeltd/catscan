@@ -5,6 +5,7 @@
 const { spawn } = require("child_process");
 const crypto = require("crypto");
 const fs = require("fs");
+const path = require("path");
 const args = require("./args");
 const expectFile = require("./expect");
 const catalog = require("./catalog");
@@ -39,6 +40,7 @@ const SHORT_USAGE = `usage: catscan <command> <path...> [options]
   catscan video take.mp4 --present "GAME OVER" --absent "KEY_" --json
   catscan truncated shots/de --locale de --boxes shots/de
   catscan overlap shots/de --locale de --boxes shots/de
+  catscan truncated shots/de --locale de --then overlap --then formats
   catscan fit shots/de --boxes shots/de --experimental
   catscan contrast shots/de --locale de --experimental
   catscan boxes xcuitest shop.xcui.txt > shop.boxes.json
@@ -75,7 +77,8 @@ Usage:
   catscan results known <results.json...> --out <known.json> [--prune]
   catscan report <results.json...> [--out <file.html>] [--images-root <dir>] [--layout <pattern>] [expectation options]
                  [--report-images embed|link] [--report-max-edge <px>] [thresholds]
-  catscan pseudo <catalog> [--out <path>] [--locale <tag>] [--expand <percent>] [--variant accent|rtl|tall] [--in-place] [--force] [--json]
+  catscan pseudo <catalog> [--out <path>] [--locale <tag>] [--expand <percent>] [--variant accent|rtl|tall|longest] [--in-place] [--force] [--json]
+  catscan pseudo <catalog> --variant longest [--locales <list>] [--script <name>] [--font <file>] [--picks <file>]
   catscan languages [--json]
   catscan doctor [--json] [--offline] [--expect-locales <list> | --expect-locales-from <dir>]
   catscan serve
@@ -289,6 +292,13 @@ Output (languages, doctor, pseudo and results validate):
   --json              JSON on stdout. Short for --format json.
   --format text|json  Output format. Default: text.
 
+Several checks in one run (check, read, untranslated, truncated, overlap, formats, fit, contrast; docs/cli.md#several-checks-in-one-run):
+  --then <command> ... Run another check after this one, reusing each image's Vision read. A check without paths
+                      takes the previous check's paths and input options (--locale, --layout, --fallback, --device,
+                      --text-size, --expect-*); what it gives itself replaces that one item. Each check prints what it
+                      prints alone, after a '== catscan <command> ... ==' line in text output. One --format for the
+                      chain; the exit code is the most severe of the checks' (5, 4, 2, 3, 1, 0).
+
 Quiet (every command but languages, doctor and serve):
   --quiet, -q         Print only failures and the totals line.
 
@@ -302,9 +312,14 @@ placeholders, markup and escapes stay as they are. It reads no images.
   --out <path>        Where to write. Default: next to the input (en-XA.json, en-XA.lproj, src/debug/res/values-en-rXA).
   --locale <tag>      The pseudo locale. Default: en-XA (ar-XB for --variant rtl).
   --expand <percent>  Minimum growth of each string, 0-300. Default: 40.
-  --variant accent|rtl|tall  Default: accent.
+  --variant accent|rtl|tall|longest  Default: accent. longest: per key, the widest real translation among the
+                      locales next to the base catalog, written as en-XL (ru-XL, el-XL by script); no markers.
   --in-place          .xcstrings only: add the pseudo localization to the catalog itself.
   --force             Overwrite an existing output file.
+  --locales <list>    longest: only these locales (comma-separated). Default: every locale found.
+  --script <name>     longest: the script whose locales are compared (latin, cyrillic, greek, ...). Default: the base's.
+  --font <file>       longest: measure width with this .ttf, .otf or .ttc (the app's font). Default: a built-in model.
+  --picks <file>      longest: also write which locale each key came from, with its text.
 
 doctor options (exit 0 when catscan can run, 1 when a check fails; docs/cli.md#doctor):
   --offline           Skip the check for a newer catscan on npm.
@@ -353,6 +368,7 @@ const HELP_BLOCKS = [
   ["Language (", RUN],
   ["Output (check", RUN],
   ["Output (languages", ["languages", "doctor", "pseudo", "results"]],
+  ["Several checks in one run", args.CHAIN_COMMANDS],
   ["Quiet (", ALL.filter((c) => !["languages", "doctor", "serve"].includes(c))],
   ["Global options:", ALL],
   ["pseudo:", ["pseudo"]],
@@ -420,9 +436,17 @@ const ALWAYS_SHOWN = new Set([
 // Under --format github the runner also reads workflow commands on stderr: a path, catalog key or core message
 // carrying a line break must not start a line there (spec 15 D6).
 let escapeStderr = false;
-function writeErr(line) { process.stderr.write((escapeStderr ? line.replace(/\r/g, "%0D").replace(/\n/g, "%0A") : line) + "\n"); }
+let captured = null; // TODO-121 D9: a chain's preflight keeps a segment's stderr lines instead of printing them
+function writeErr(line) {
+  if (captured) { captured.push(line); return; }
+  process.stderr.write((escapeStderr ? line.replace(/\r/g, "%0D").replace(/\n/g, "%0A") : line) + "\n");
+}
 
-async function main(argv) {
+async function main(argv, ctx = {}) {
+  if (!ctx.segment) {
+    const segments = args.splitChain(argv);
+    if (segments) return chain(segments);
+  }
   if (argv.length === 0) {
     process.stdout.write(SHORT_USAGE + "\n");
     return render.EXIT.usage;
@@ -502,7 +526,7 @@ async function main(argv) {
   // TODO-055: the known file too, before any Vision time.
   const kn = loadKnown(opts);
   if (kn.code !== undefined) return kn.code;
-  return run(opts, expect, cat, untr, exp, { ignore, bl, kctx: kn.ctx });
+  return run(opts, expect, cat, untr, exp, { ignore, bl, kctx: kn.ctx, ctx });
 }
 
 /**
@@ -620,7 +644,7 @@ function boxesCommand(opts) {
 function pseudoCommand(opts) {
   let r;
   try {
-    r = pseudo.generate({ file: opts.paths[0], out: opts.out, locale: opts.locale, expand: opts.expand, variant: opts.variant, inPlace: opts.inPlace, force: opts.force });
+    r = pseudo.generate({ file: opts.paths[0], out: opts.out, locale: opts.locale, expand: opts.expand, variant: opts.variant, inPlace: opts.inPlace, force: opts.force, font: opts.font, locales: opts.locales, script: opts.script, picks: opts.picks });
   } catch (e) {
     if (e instanceof args.UsageError) { writeErr(render.diagnosticLine(e)); return render.EXIT.usage; }
     throw e;
@@ -649,7 +673,8 @@ function serve() {
   let bin;
   try { bin = client.binaryPath(); } catch (e) { writeErr(render.diagnosticLine(e)); return render.EXIT.internal; }
   return new Promise((resolve) => {
-    const p = spawn(bin, ["serve"], { stdio: "inherit" });
+    // TODO-121 D24: CATSCAN_READ_CACHE reaches this serve as it does every client.Server.
+    const p = spawn(bin, ["serve", "--read-cache", String(client.Server.readCacheDefault())], { stdio: "inherit" });
     p.on("exit", (code) => resolve(code === null ? render.EXIT.internal : code));
     // Not executable (EACCES) or gone since the check: a diagnostic, not a stack trace.
     p.on("error", (e) => {
@@ -1053,7 +1078,7 @@ function githubOutput(opts, priv, partial, bl = null, kblock = null) {
   }
 }
 
-async function run(opts, expect, cat, untr, exp, { ignore = null, bl = null, kctx = null } = {}) {
+async function run(opts, expect, cat, untr, exp, { ignore = null, bl = null, kctx = null, ctx = {} } = {}) {
   const t0 = process.hrtime.bigint();
   const started = new Date();
   const video = opts.command === "video";
@@ -1127,6 +1152,7 @@ async function run(opts, expect, cat, untr, exp, { ignore = null, bl = null, kct
       throw e;
     }
   }
+  if (ctx.preflight) return 0; // TODO-121 D9: every file this run reads before Vision has been read
   const extraWarnings = new Map(); // request id -> warnings the CLI adds to its envelope
   let stdinError = null;
   const requests = list.map((inp, i) => {
@@ -1250,7 +1276,7 @@ async function run(opts, expect, cat, untr, exp, { ignore = null, bl = null, kct
   let internal = false;
   let server;
   try {
-    server = new client.Server();
+    server = ctx.server ? ctx.server() : new client.Server(); // TODO-121 D13: a chain's segments share one
     await server.ready;
     const send = (r) => {
       const p = server.request(r);
@@ -1331,7 +1357,7 @@ async function run(opts, expect, cat, untr, exp, { ignore = null, bl = null, kct
     if (server) server.die(e);
   }
   // A throw below must not leave the serve process holding the CLI open.
-  try { return await finishRun(); } finally { if (server && !server.exited) server.proc.kill(); }
+  try { return await finishRun(); } finally { if (server && !server.exited && !ctx.server) server.proc.kill(); }
   async function finishRun() {
   // spec 27: missing entries come after every input, on stdout and in the file (D14).
   // An input with no envelope (the core died) would read as a missing screenshot (D25).
@@ -1404,7 +1430,7 @@ async function run(opts, expect, cat, untr, exp, { ignore = null, bl = null, kct
       }
     }
   }
-  if (server && !server.dead) await server.close();
+  if (server && !server.dead && !ctx.server) await server.close();
   if (opts.format === "github") written = githubOutput(opts, priv, !complete, runFile ? runFile.baseline : null, kb) && written;
   const seconds = Number(process.hrtime.bigint() - t0) / 1e9;
   if (opts.format === "text" && runFile && runFile.baseline) process.stdout.write(baseline.summaryLine(runFile.baseline) + "\n");
@@ -1424,6 +1450,158 @@ async function run(opts, expect, cat, untr, exp, { ignore = null, bl = null, kct
   if (!baselineOk && code !== render.EXIT.internal) return render.EXIT.usage; // the files are written without a baseline block
   return !written && code !== render.EXIT.internal ? render.EXIT.error : code; // D15
   }
+}
+
+/** argv as a shell would need it typed. */
+const shellWords = (argv) => argv.map((a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`)).join(" ");
+
+// TODO-121 D22: a chain has one output format.
+// TODO-121 D22: the format a check's own words ask for (parse fills in text when none is given).
+const formatOf = (w) => {
+  let f = null;
+  for (let k = 0, end = args.optionsEnd(w); k < end; k++) {
+    if (w[k] === "--json") f = "json";
+    else if (w[k] === "--format") f = w[++k];
+    else if (w[k].startsWith("--format=")) f = w[k].slice(9);
+    else if (w[k].startsWith("--") && !w[k].includes("=") && args.OPTIONS[w[k]]?.value) k++; // `--present --json` is text
+  }
+  return f;
+};
+// D10: the files a segment writes, and every path it reads.
+const writesOf = (o) => [["--results", o.results], ["--report", o.report], ["--junit", o.junit], ["--gitlab-codequality", o.gitlabCodequality]].filter(([, f]) => f !== null && f !== undefined);
+const readsOf = (o) => [
+  ...o.paths.filter((p) => p !== "-").map((p) => ["<path>", p]), ["--expect", o.expect], ...o.catalogs.map((c) => ["--catalog", c]), ["--base", o.base],
+  ["--allow", o.allow], ["--boxes", o.boxes], ["--baseline", o.baseline], ["--baseline-ignore", o.baselineIgnore], ["--known", o.known], ["--prices", o.prices],
+  ["--dynamic", o.dynamic], ["--device-profile", o.deviceProfile], ["--expect-screens", o.expectScreens], ["--expect-locales-from", o.expectLocalesFrom],
+].filter(([, f]) => typeof f === "string");
+const withoutFormat = (w) => w.filter((x, k) => x !== "--json" && x !== "--format" && w[k - 1] !== "--format" && !x.startsWith("--format="));
+// D10: the default macOS and Windows volumes ignore case, and APFS Unicode normalization, as the args.js keys do, so
+// Results.json and results.json are one file there; a case-sensitive volume then gets a usage error it could have run,
+// never a file one check overwrites for another.
+// A file reached through a symlinked folder is the same file: compare real paths where the file or its folder exists.
+const realFile = (f) => {
+  const abs = path.resolve(f);
+  try { return fs.realpathSync.native(abs); } catch {}
+  try { return path.join(fs.realpathSync.native(path.dirname(abs)), path.basename(abs)); } catch { return abs; }
+};
+const samePath = (a, b) => (process.platform === "darwin" || process.platform === "win32" ? a.normalize("NFC").toLowerCase() === b.normalize("NFC").toLowerCase() : a === b);
+const EXIT_RANK = [5, 4, 2, 3, 1, 0]; // the most severe segment code wins
+/** A segment's command: its first word that is neither an option nor an option's value. */
+function commandOf(seg) {
+  for (let i = 0; i < seg.length; i++) {
+    const w = seg[i];
+    if (w === "--") return seg[i + 1] ?? null;
+    if (!w.startsWith("-")) return w;
+    if (w.startsWith("--") && !w.includes("=") && args.OPTIONS[w]?.value) i++;
+  }
+  return null;
+}
+
+/**
+ * TODO-121 T2: `catscan <check> ... --then <check> ...`. Every segment is checked first (D9, D10, D20, D22), then
+ * the segments run in order on one serve process whose read cache holds the chain's images (D13, D14).
+ */
+async function chain(segments) {
+  const named = (i, cmd) => (d) => ({ ...d, message: `check ${i + 1} of the chain (${cmd}): ${d.message}` });
+  const usage = (d) => { writeErr(render.diagnosticLine(d)); return render.EXIT.usage; };
+  // Spec 15 D6: the chain's own usage errors are escaped too when any check asks for --format github.
+  escapeStderr = segments.some((seg) => formatOf(seg) === "github");
+  const eff = []; // each segment's argv with what it inherits (D19)
+  const opts = [];
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    const command = commandOf(seg);
+    if (args.optionFlags(seg).some((f) => f === "--help" || f === "-h")) { process.stdout.write(commandHelp(args.COMMANDS.includes(command) ? command : null) + "\n"); return 0; }
+    if (!args.CHAIN_COMMANDS.includes(command)) {
+      const got = command ?? "nothing";
+      const s = command && args.closest(command, args.CHAIN_COMMANDS);
+      return usage({
+        code: "then-command",
+        message: `--then needs an image command after it (${args.CHAIN_COMMANDS.join(", ")}); got ${got}`,
+        hint: command === "video" ? `catscan ${shellWords(seg)}` : s ? `--then ${s}` : "catscan --help",
+      });
+    }
+    // D11, D19: a segment is checked with what it inherits, so an option it gets from the one before (a locale its
+    // --catalog template needs) counts; inherited options go before the segment's own `--`, never after it.
+    const words = [...seg];
+    if (i > 0) {
+      const prev = eff[i - 1];
+      const at = args.optionsEnd(words);
+      const inherited = [];
+      // D19: --expect-locales and --expect-locales-from make one expected-locale list, so one item.
+      const item = (name) => (name.startsWith("--expect-locales") ? ["--expect-locales", "--expect-locales-from"] : [name]);
+      for (const name of args.INPUT_OPTIONS) if (!item(name).some((n) => args.optionWords(seg, n).length)) inherited.push(...args.optionWords(prev, name));
+      words.splice(at, 0, ...inherited);
+    }
+    let parsed = null;
+    try { parsed = args.parse(words); } catch (e) {
+      if (!(e instanceof args.UsageError)) throw e;
+      if (e.code !== "missing-path") return usage(named(i, command)(e));
+    }
+    if (!parsed?.paths.length) {
+      if (i === 0) {
+        return usage({ code: "then-paths", message: "the first check of a chain needs its paths", hint: `catscan ${command} <path>${seg.length > 1 ? ` ${shellWords(seg.filter((w, k) => k !== seg.indexOf(command)))}` : ""} --then ...` });
+      }
+      const ps = opts[i - 1].paths;
+      if (args.optionsEnd(words) === words.length && ps.some((p) => p !== "-" && p.startsWith("-"))) words.push("--");
+      words.push(...ps);
+      try { parsed = args.parse(words); } catch (e) {
+        if (e instanceof args.UsageError) return usage(named(i, command)(e));
+        throw e;
+      }
+    }
+    opts.push(parsed);
+    eff.push(words);
+  }
+  const formats = segments.map(formatOf);
+  const fmts = [...new Set(formats.filter(Boolean))];
+  if (fmts.length > 1) {
+    const i = formats.findIndex(Boolean), j = formats.findIndex((f) => f && f !== formats[i]);
+    return usage({ code: "then-format", message: `check ${i + 1} asks for --format ${formats[i]} and check ${j + 1} for ${formats[j]}; a chain has one output format`, hint: `catscan ${shellWords([...withoutFormat(eff[0]), "--format", formats[i]])} --then <the other checks without --format or --json>` });
+  }
+  if (fmts.length) eff.forEach((w, k) => { if (!formats[k]) w.splice(args.optionsEnd(w), 0, "--format", fmts[0]); });
+  for (let i = 0; i < opts.length; i++) {
+    for (const [opt, file] of writesOf(opts[i])) {
+      const abs = realFile(file);
+      for (let j = 0; j < opts.length; j++) {
+        if (j === i) continue;
+        const hit = [...writesOf(opts[j]).map((x) => [...x, "written"]), ...readsOf(opts[j]).map((x) => [...x, "read"])].find(([, f]) => samePath(realFile(f), abs));
+        if (hit) {
+          return usage({ code: "then-file-reuse", message: `${file} is written by check ${i + 1} of the chain (${opt}) and ${hit[2]} by check ${j + 1} (${hit[0]})`, hint: `give check ${j + 1} its own file, or run it on its own after the chain: catscan ${shellWords(eff[j])}` });
+        }
+      }
+    }
+  }
+  // D9: every segment's preparation (catalogs, boxes, expect, baseline, known files) before any image is read.
+  for (let i = 0; i < eff.length; i++) {
+    captured = [];
+    let code;
+    try { code = await main(eff[i], { segment: true, preflight: true }); } finally {
+      const lines = captured;
+      captured = null;
+      if (code !== 0) for (const l of lines) writeErr(l.replace(/^catscan: ([\w-]+): /, `catscan: $1: check ${i + 1} of the chain (${opts[i].command}): `));
+    }
+    if (code !== 0) return code;
+  }
+  const images = new Set();
+  for (const o of opts) { try { for (const inp of inputs.collect(o.paths, inputs.IMAGE_EXT)) images.add(inp.path); } catch {} }
+  const readCache = Math.min(8192, Math.max(64, 2 * images.size));
+  let shared = null;
+  const server = () => {
+    if (!shared || shared.dead || shared.exited) shared = new client.Server({ readCache });
+    return shared;
+  };
+  const codes = [];
+  try {
+    for (let i = 0; i < eff.length; i++) {
+      if (!fmts.length || fmts[0] === "text") process.stdout.write(`== catscan ${shellWords(eff[i])} ==\n`); // D18
+      codes.push(await main(eff[i], { segment: true, server }));
+    }
+  } finally {
+    if (shared && !shared.dead) await shared.close();
+    else if (shared && !shared.exited) shared.proc.kill();
+  }
+  return EXIT_RANK.find((c) => codes.includes(c)) ?? 0;
 }
 
 module.exports = { main, SHORT_USAGE, HELP, HELP_BLOCKS, commandHelp };

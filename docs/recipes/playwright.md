@@ -215,19 +215,14 @@ paths are: run `npx playwright test` from the folder that holds the config, or p
 CATSCAN_SAVE_DIR=test-results/catscan npx playwright test
 ```
 
-Then run each check as its own CI step that runs even when an earlier step failed, so one finding never hides the
-others:
+Then run the checks in one CI step: `--then` runs every check whatever the earlier ones found, reads each shot with
+Vision once, and exits with the most severe check's code ([Several checks in one
+run](../cli.md#several-checks-in-one-run)):
 
 ```bash
-npx @catscan/cli formats test-results/catscan --results catscan-formats.json
-```
-
-```bash
-npx @catscan/cli fit test-results/catscan --boxes test-results/catscan --reasons wrapped,unit-split --results catscan-fit.json
-```
-
-```bash
-npx @catscan/cli contrast test-results/catscan --boxes test-results/catscan --experimental --results catscan-contrast.json
+npx @catscan/cli formats test-results/catscan --results catscan-formats.json \
+  --then fit --boxes test-results/catscan --reasons wrapped,unit-split --results catscan-fit.json \
+  --then contrast --boxes test-results/catscan --experimental --results catscan-contrast.json
 ```
 
 - `formats` runs its default rules (number, date, mixed currency); add `--storefront <region>` or `--prices <file>`

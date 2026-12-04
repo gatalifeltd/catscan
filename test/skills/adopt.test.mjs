@@ -1715,6 +1715,7 @@ const DOC_STACKS = {
   'Maestro flows on iOS and Android': { producers: ['maestro-takeScreenshot'], at: 'surfaces.md#Maestro recipe' },
   'A coding agent that reads your screenshots': { producers: ['agent-reads-image'], at: 'surfaces.md#MCP and instruction file' },
   'No translations yet, but cut-off labels worry you': { none: 'a check input (checks.md, pseudo-build), no capture stack' },
+  'Translations in many locales, but capturing each one is slow': { none: 'a check input (checks.md, pseudo-build), no capture stack' },
   'Screens that break at large system text (Dynamic Type, Android font scale, browser zoom)': { none: 'an axis (checks.md, Axes), no capture stack' },
   'Android screenshots checked for text under the camera cutout or rounded corners': { none: 'a check input (checks.md, device), no capture stack' },
   'Languages catscan reads with Tesseract (Greek, Hebrew, Bulgarian and more)': { none: 'setup point 00 (tesseract.md), no capture stack' },

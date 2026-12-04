@@ -89,7 +89,18 @@ const fs = require("fs"), path = require("path");
 const name = path.basename(process.argv[1]); const args = process.argv.slice(2);
 const cwd = process.cwd();
 const shots = (fs.existsSync(cwd) && fs.readdirSync(cwd).includes("shots")) ? fs.readdirSync(path.join(cwd, "shots")).flatMap((p) => fs.readdirSync(path.join(cwd, "shots", p)).map((f) => p + "/" + f)) : [];
-fs.appendFileSync(process.env.STUB_LOG, JSON.stringify({ name, args, shots }) + "\\n");
+// A catscan --then chain is logged as one call per check, each with what it inherits (TODO-121).
+const segs = name === "catscan" && args.includes("--then") ? args.join("\\0").split("\\0--then\\0").map((x) => x.split("\\0")) : [args];
+const INHERIT = ["--locale", "--layout", "--device", "--text-size"];
+const fmt = segs.find((seg) => seg.includes("--format")); // one --format for the whole chain
+if (fmt) for (const seg of segs) if (!seg.includes("--format")) seg.push("--format", fmt[fmt.indexOf("--format") + 1]);
+segs.forEach((seg, i) => {
+  if (i > 0) {
+    for (const o of INHERIT) if (!seg.includes(o)) for (let k = i - 1; k >= 0; k--) { const at = segs[k].indexOf(o); if (at >= 0) { seg.push(o, segs[k][at + 1]); break; } }
+    if (!seg.some((a) => a.endsWith(".png"))) seg.push(...segs[i - 1].filter((a) => a.endsWith(".png")));
+  }
+});
+for (const seg of segs) fs.appendFileSync(process.env.STUB_LOG, JSON.stringify({ name, args: seg, shots }) + "\\n");
 if (name === "maestro") {
   if (args.includes("hierarchy")) { process.stdout.write('{"text":"Einstellungen"}'); process.exit(Number(process.env.STUB_HIERARCHY_RC || 0)); }
   const env = {}; args.forEach((a, i) => { if (args[i - 1] === "-e") { const [k, v] = a.split("="); env[k] = v; } });
@@ -123,10 +134,13 @@ if (name === "adb" && args.includes("font_scale")) {
   if (["1", args.at(-1)].includes(process.env.STUB_SET_FAIL)) { process.stderr.write("error: device 'SIM-1' not found\\n"); process.exit(1); }
 }
 if (name === "catscan") {
-  const cmd = args[0] === "boxes" ? "BOXES" : args[0].toUpperCase();
-  const r = args.indexOf("--results"); if (r > 0) fs.writeFileSync(args[r + 1], "{}");
-  if (cmd === "BOXES") process.stdout.write(process.env.STUB_RC_BOXES ? "partial" : "{}");
-  process.exit(Number(process.env["STUB_RC_" + cmd] || 0));
+  const codes = segs.map((seg) => {
+    const cmd = seg[0] === "boxes" ? "BOXES" : seg[0].toUpperCase();
+    const r = seg.indexOf("--results"); if (r > 0) fs.writeFileSync(seg[r + 1], "{}");
+    if (cmd === "BOXES") process.stdout.write(process.env.STUB_RC_BOXES ? "partial" : "{}");
+    return Number(process.env["STUB_RC_" + cmd] || 0);
+  });
+  process.exit([5, 4, 2, 3, 1, 0].find((c) => codes.includes(c)) ?? 0); // a chain exits with its most severe code
 }
 process.exit(0);
 `;

@@ -16,7 +16,7 @@ export default defineConfig({
   // AGENTS.md "GPU in every test": every Chromium project renders with Metal ANGLE.
   use: { baseURL: `http://127.0.0.1:${port}/${process.env.FAULTS === "1" ? "?faults=1" : ""}`, launchOptions: { args: ["--use-angle=metal"] } },
   // The pseudo catalog is a build product: generated here before the server starts, never committed.
-  webServer: { command: "node ../../packages/cli/bin/catscan.js pseudo locales/en.json --force && node serve.js", url: `http://127.0.0.1:${port}/index.html`, reuseExistingServer: false, env: { PORT: String(port) } },
+  webServer: { command: "node ../../packages/cli/bin/catscan.js pseudo locales/en.json --force && node ../../packages/cli/bin/catscan.js pseudo locales/en.json --variant longest --force && node serve.js", url: `http://127.0.0.1:${port}/index.html`, reuseExistingServer: false, env: { PORT: String(port) } },
   projects: [
     { name: "en", testIgnore: /pseudo\.spec/, use: { ...chrome, locale: "en-US" } },
     // tests/shots.pw.ts only saves the screen catscan reads; de and de-large run it.

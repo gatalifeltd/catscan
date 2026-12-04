@@ -43,12 +43,13 @@ async function countTokens(text) {
 (async () => {
   const dir = setup();
   process.env.CATSCAN_CORE_BINARY = BIN;
+  process.env.CATSCAN_READ_CACHE = "0"; // TODO-121: every timed pass reads, as when these numbers were published
   const server = createServer({ cwd: dir, env: {} });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await server.mcp.connect(a);
   const client = new Client({ name: "bench", version: "1" });
   await client.connect(b);
-  const direct = new Server({ bin: BIN });
+  const direct = new Server({ bin: BIN, readCache: 0 });
   await direct.ready;
 
   const shots = MANIFEST.map((s) => ({ name: s.name, locale: s.locale, present: s.lines[0].text }));

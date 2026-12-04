@@ -69,6 +69,7 @@ read only the reference of the layer you change:
 | Playwright, headless Chrome, Electron, any browser launch in scripts, canvas or WebGL | `references/web-e2e.md` |
 | Emulator or simulator boots, service cleanup, jank, Maestro | `references/devices.md` |
 | Unit runner (Jest, Vitest, node:test), static checks, task cache, workers, changed-only runs, gate cache | `references/unit-and-cache.md` |
+| Suite wall set by one file or test, bytes into a page as number arrays, run times in comments | `scripts/suite-time.mjs`, then the reference of its layer |
 | Making a gain stick | `references/guards.md` |
 | What the inventory records | `references/inventory.md` |
 | Expected gains from measured cases | `references/evidence.md` |

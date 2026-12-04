@@ -128,5 +128,5 @@ emulators, devices), the plan says which locales run when, and `--expect-locales
 | What changed | Locales to capture |
 | --- | --- |
 | One locale's strings | That locale |
-| Layout, components, fonts | The base locale, a pseudo locale, the language with the longest strings, one locale per script shipped |
+| Layout, components, fonts | The base locale, a pseudo locale, the longest-translation locale (`en-XL` from `pseudo --variant longest`, one per script), one locale per script shipped |
 | A release candidate | Every locale |

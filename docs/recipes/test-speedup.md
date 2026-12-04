@@ -48,7 +48,8 @@ shell (Claude Code, Codex). Not tried in a ChatGPT workspace yet.
 ### Other agents
 
 Copy `plugins/catscan/skills/test-speedup/` into the agent's skills folder and run the scripts as
-`bash <skill dir>/scripts/measure.sh`, `node <skill dir>/scripts/gpu-guard.mjs` and
+`bash <skill dir>/scripts/measure.sh`, `node <skill dir>/scripts/gpu-guard.mjs`,
+`node <skill dir>/scripts/suite-time.mjs` and
 `node <skill dir>/scripts/agent-rules.mjs`.
 
 ## Use
@@ -90,6 +91,33 @@ Node built-ins only: copy it into a project and run it from the check command
 (`references/guards.md`, GPU guard). The helper template and the smoke spec are in
 `references/web-e2e.md`.
 
+## suite-time.mjs
+
+```
+node suite-time.mjs [--root DIR] [--kind K]... [--workers N] [--jest-cache DIR]... [--ignore PATH]... [--json] [PATH...]
+node suite-time.mjs --budget FILE [--write [--raise]] [--factor F] [--floor-s S] [--max-age-min M] [--root DIR] [--jest-cache DIR]...
+```
+
+Scan mode lists four patterns that cost suite time, one line per finding, `path:line: kind: what; fix: ...`:
+bytes sent into a page or over IPC as a JSON number array (`bytes-as-json-array`), a unit test file that runs
+longer than summed file time divided by the workers (`critical-path-file`), a run time written in a test
+comment (`comment-budget`) and one test that loops over configurations and navigates for each
+(`serial-configurations`). Durations come from the runners' own caches, so no run is needed: Vitest's
+`node_modules/.vite/vitest/*/results.json` and Jest's `perf-cache-*` files in the directory `--jest-cache`
+names (Jest's `cacheDirectory`, from `npx jest --showConfig`). With no cache those kinds print a `skipped:`
+line. `--kind` limits the findings and the exit status, `PATH` arguments limit the file scan. Exit 0 clean,
+1 findings, 2 usage error.
+
+Budget mode is a per-file duration ratchet: `--write` records each cached file's duration in `FILE` and only
+lowers existing budgets unless `--raise` is given; the check fails when a file runs over
+`max(budget x 2, budget + 10 s)`, when no cache exists, an entry is missing or older than 120 minutes, a
+cached file has no budget, a budget names a deleted file, or the last run of a file failed (a failed time never
+sets or lowers a budget). Each failure names its next step. Jest stamps its cache file, not each entry: start CI
+from an empty `cacheDirectory` and run the full suite before the check. The check and `--write` need a full, unsharded
+run; a file in several projects counts its slowest run and fails if any failed. The script
+imports from `gpu-guard.mjs`: copy both into one tools directory (`references/guards.md`, Duration budget).
+Read cache shapes: Vitest 5.1.0 and Jest 30.5.2; another shape is skipped, never guessed.
+
 ## assertion-budget.cjs
 
 A test setup file that fails any test making more than 1000 `expect` calls
@@ -127,7 +155,7 @@ Exit 2 on a usage error, when neither file exists, or when `CLAUDE.md` imports a
 caps, reference set, em dash, agent-specific variables, exec bits, every `measure.sh` copy
 byte-identical, the one `catscan-adopt` feedback form line), checks the agent instruction
 files (`screen-check`, the Cursor rule, the `AGENTS.md` snippet and `GEMINI.md`: under 60 lines, `.mdc`
-frontmatter, one shared core block; see [`mcp.md`](mcp.md#instruction-files)) and runs the `measure.sh`, `gpu-guard.mjs`, `assertion-budget.cjs` and `agent-rules.mjs` tests (the
+frontmatter, one shared core block; see [`mcp.md`](mcp.md#instruction-files)) and runs the `measure.sh`, `gpu-guard.mjs`, `suite-time.mjs`, `assertion-budget.cjs` and `agent-rules.mjs` tests (the
 real-runner assertion-budget test is in `test:unit`, after `npm ci`), the `catscan-adopt` script tests
 (`test/skills/adopt.test.mjs`; the fixture test `test/adopt/fixture.test.js` is in `test:playwright`)
 and the evidence source map test (each entry in `results/skills/evidence-sources.json` names a

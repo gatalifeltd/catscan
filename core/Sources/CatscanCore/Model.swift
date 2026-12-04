@@ -2,8 +2,8 @@
 // Copyright 2026 GATALIFE LTD
 import Foundation
 
-public let catscanVersion = "1.0.8"
-public let serveProtocol = 24 // 2: catalog checks and inventory (spec 02); 3: untranslated (spec 17 D21); 4: video (spec 07 D3); 5: truncated (spec 06 D22); 6: thumbnail (spec 18 D6); 7: overlap (spec 12 D1); 8: truncated reason overflow (TODO-036 D1); 9: text_record (TODO-038 T1); 10: pseudo (TODO-039 T2); 11: overlap boxes and allow, boxes graphic (TODO-046); 12: overlap occlusion, boxes panel and scrolls (TODO-049); 13: wrong_language (TODO-036 T2); 14: formats (TODO-036 T3); 15: uncatalogued (TODO-036 T4); 16: overlap stacked (TODO-067); 17: glyphs (TODO-036 T5); 18: fit (TODO-073); 19: fit orientation portrait-upside-down (TODO-073 D39); 20: fit wrapped and orphan (TODO-074); 21: contrast (TODO-054); 23: overlap geometry, stacked default-on (TODO-067 D17); 24: fit unit-split (TODO-117)
+public let catscanVersion = "1.0.10"
+public let serveProtocol = 25 // 2: catalog checks and inventory (spec 02); 3: untranslated (spec 17 D21); 4: video (spec 07 D3); 5: truncated (spec 06 D22); 6: thumbnail (spec 18 D6); 7: overlap (spec 12 D1); 8: truncated reason overflow (TODO-036 D1); 9: text_record (TODO-038 T1); 10: pseudo (TODO-039 T2); 11: overlap boxes and allow, boxes graphic (TODO-046); 12: overlap occlusion, boxes panel and scrolls (TODO-049); 13: wrong_language (TODO-036 T2); 14: formats (TODO-036 T3); 15: uncatalogued (TODO-036 T4); 16: overlap stacked (TODO-067); 17: glyphs (TODO-036 T5); 18: fit (TODO-073); 19: fit orientation portrait-upside-down (TODO-073 D39); 20: fit wrapped and orphan (TODO-074); 21: contrast (TODO-054); 23: overlap geometry, stacked default-on (TODO-067 D17); 24: fit unit-split (TODO-117); 25: serve --read-cache, ready read_cache (TODO-121)
 
 /// A warning, or the error of an input (spec 00, "Warnings and errors").
 public struct Diagnostic: Encodable, Equatable, Error {
@@ -513,14 +513,17 @@ public struct ReadyLine: Encodable {
     public var visionTimeout: Double
     public var engine: String
     public var host: HostInfo
+    /// TODO-121: entries of the read cache (`serve --read-cache`); 0 when reads are not shared.
+    public var readCache: Int
 
-    public init(visionTimeout: Double, engine: String, host: HostInfo) {
+    public init(visionTimeout: Double, engine: String, host: HostInfo, readCache: Int = 0) {
         self.visionTimeout = visionTimeout
         self.engine = engine
         self.host = host
+        self.readCache = readCache
     }
 
-    enum K: String, CodingKey { case id, type, catscan, `protocol`, vision_timeout_s, engine, host }
+    enum K: String, CodingKey { case id, type, catscan, `protocol`, vision_timeout_s, engine, host, read_cache }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: K.self)
@@ -531,6 +534,7 @@ public struct ReadyLine: Encodable {
         try c.encode(visionTimeout, forKey: .vision_timeout_s)
         try c.encode(engine, forKey: .engine)
         try c.encode(host, forKey: .host)
+        try c.encode(readCache, forKey: .read_cache)
     }
 }
 

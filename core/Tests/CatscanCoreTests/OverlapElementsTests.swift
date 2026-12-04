@@ -194,7 +194,7 @@ final class OverlapElementsTests: XCTestCase {
         XCTAssertEqual(n.code, "overlap-no-boxes")
         XCTAssertEqual(n.message, "no boxes for shots/de/shop.png (looked for shots/de/shop.boxes.json); element overlap needs its boxes")
         XCTAssertEqual(n.hint, "catscan boxes <source> <dump> --image shots/de/shop.png > shots/de/shop.boxes.json, or add --experimental for the OCR-only check")
-        XCTAssertEqual(serveProtocol, 24)
+        XCTAssertEqual(serveProtocol, 25)
     }
 
     func testTruncationIgnoresTextlessGraphics() {

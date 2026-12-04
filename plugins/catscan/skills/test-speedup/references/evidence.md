@@ -1,6 +1,6 @@
-# Evidence from three production repos (2026)
+# Evidence from four production repos (2026)
 
-Field measurements from three private production repos, on a shared Apple-silicon Mac under load unless noted. They are not reproducible from this package; the lab keeps a source map (repo, commit, file:line, tool versions). Use them to calibrate expectations, not as promises. A row that names several levers gives the range for the bundle; the share of one lever in it is unknown.
+Field measurements from four private production repos, on a shared Apple-silicon Mac under load unless noted. They are not reproducible from this package; the lab keeps a source map (repo, commit, file:line, tool versions). Use them to calibrate expectations, not as promises. A row that names several levers gives the range for the bundle; the share of one lever in it is unknown.
 
 | Layer | Lever | Before -> after |
 | --- | --- | --- |
@@ -23,6 +23,8 @@ Field measurements from three private production repos, on a shared Apple-silico
 | Web e2e | GPU + 4 workers + long-spec project | 732 -> 381 s, 1530 -> 681 s, 220 -> 115 s |
 | Web e2e | `expect.poll` every 50 ms | summed 2915 -> 2640 s; one test 31.5 -> 8.2 s |
 | Web e2e | Virtual clock | 6.1 -> 2.5 min, 2.2 -> 1.0 min, 54 -> 32 s |
+| Web e2e | Bytes into the page as base64, not a number array (Chromium) | 2.6-2.8 -> 0.05 ms/KB; screenshots into the page 40 -> 2.5 s of a 55 s test; saves of 87/192/471 KB 246/552/1216 -> 5/11/22 ms; rerun on random bytes 2.0-2.7 -> 0.055-0.069 ms/KB (36-43x) |
+| Web e2e | One test walking every configuration (anti-pattern) | 168-360 s on one worker |
 | Web e2e | Waits on state instead of settles | warmup 70 -> 20 s; 255 -> ~111 s |
 | Unit | Turbo explicit inputs + guard split | warm ~22 s / 97 s CPU -> ~5 s / 25 s CPU |
 | Unit | Turbo cache first introduced | cold 70 s vs warm 16.4 s |
@@ -30,4 +32,5 @@ Field measurements from three private production repos, on a shared Apple-silico
 | Unit | Assert once in loops | 5.6 -> 0.6 s; 6.9 -> 0.06 s; 559 -> 9 ms |
 | Unit | One ESLint child per file | 30 -> 10 s CPU |
 | Unit | Algorithm fixes in code under test | 102 -> ~50 s; 62 -> 41 s; 6.8 -> 0.3 s |
+| Unit | One file as the critical path (anti-pattern) | 587-859 s against an ideal wall of 163-245 s on 9 workers |
 | Unit | `cores - 1` worker ceiling (anti-pattern) | 1.87x slower critical path on 2 vCPU |

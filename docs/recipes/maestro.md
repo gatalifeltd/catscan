@@ -2,7 +2,7 @@
 
 Maestro checks screens through the accessibility tree. Text drawn by a game engine, a canvas or a web view without accessibility labels is invisible to `assertVisible`, so a screen can show a raw key or the wrong language and still pass. catscan reads the screenshots your flows already take, with Apple Vision on the Mac, and fails on raw keys, untranslated strings, missing text and cut-off labels.
 
-Maestro's `runScript` sandbox cannot start processes, so catscan runs next to the flow, not inside a step. Tested with catscan 1.0.8, Maestro 2.6.0, Xcode 27.2 (iOS 27.2 simulator) and an Android 16 QPR2 emulator (API 36.1); [`results/maestro-e2e/`](../../results/maestro-e2e/) has every version of the last end-to-end run.
+Maestro's `runScript` sandbox cannot start processes, so catscan runs next to the flow, not inside a step. Tested with catscan 1.0.10, Maestro 2.6.0, Xcode 27.2 (iOS 27.2 simulator) and an Android 16 QPR2 emulator (API 36.1); [`results/maestro-e2e/`](../../results/maestro-e2e/) has every version of the last end-to-end run.
 
 ## Install
 
@@ -64,11 +64,11 @@ for L in de fr; do
   maestro --udid "$MAESTRO_UDID" hierarchy > "shots/ios/settings.$L.maestro.json"
   catscan boxes maestro "shots/ios/settings.$L.maestro.json" > "shots/ios/settings.$L.boxes.json"
   set -- shots/ios/*."$L".png; [ -e "$1" ] || continue         # no screenshots: the report shows the locale as missing
-  catscan check "$@" --layout "$LAYOUT" --device ios --text-size default --expect "checks/$L.yaml" --results "out/ios-default-check-$L.json"
-  catscan untranslated "$@" --layout "$LAYOUT" --device ios --text-size default --locale "$L" \
-    --base app-ios/Localizable.xcstrings --catalog app-ios/Localizable.xcstrings --results "out/ios-default-untranslated-$L.json"
-  catscan truncated "$@" --layout "$LAYOUT" --device ios --text-size default --locale "$L" --boxes shots/ios \
-    --results "out/ios-default-truncated-$L.json"
+  # one run, three checks: --then reads each screenshot with Vision once; the later checks keep the paths and --layout
+  catscan check "$@" --layout "$LAYOUT" --device ios --text-size default --expect "checks/$L.yaml" --results "out/ios-default-check-$L.json" \
+    --then untranslated --locale "$L" --base app-ios/Localizable.xcstrings --catalog app-ios/Localizable.xcstrings \
+      --results "out/ios-default-untranslated-$L.json" \
+    --then truncated --boxes shots/ios --results "out/ios-default-truncated-$L.json"
 done
 catscan report out/ios-*.json --layout "$LAYOUT" --expect-text-sizes default --expect-locales de,fr --expect-screens screens.txt --out out/ios.html
 ```
